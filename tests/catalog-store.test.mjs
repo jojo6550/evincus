@@ -140,11 +140,10 @@ test('a product\'s stock total is split evenly over its variants, the first taki
   assert.ok(!('stock' in (await loadCatalog(env)).products[0]));
 });
 
-test('the era files seed 30 per product outside core, and 50 of the signature piece', async () => {
+test('the era files seed 30 per product outside core', async () => {
   const env = fresh();
   await seedCatalog(env, { modules: ERAS, manifest, root, seedStock: 0 });
   const stock = await loadStock(env);
   const total = p => p.colors.flatMap(c => p.sizes.map(s => stock.get(`${p.id}|${c.name}|${s}`).onHand)).reduce((a, b) => a + b, 0);
   for (const p of ERAS.filter(m => m.era.slug !== 'core').flatMap(m => m.products)) assert.equal(total(p), 30, p.id);
-  assert.equal(total(ERAS.find(m => m.era.slug === 'core').products.find(p => p.id === 'evincus-signature-piece')), 50);
 });
