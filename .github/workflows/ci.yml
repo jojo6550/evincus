@@ -69,11 +69,11 @@ jobs:
 
       - name: Smoke-test pages, assets and API
         run: |
-          for path in / /eras.html /policies.html /newsletter.html /assets/css/index.css /assets/js/index.js \
+          for path in / /eras /policies /newsletter /assets/css/index.css /assets/js/index.js \
             /assets/js/config.js /data/site.json /api/eras /api/checkout/options; do
             curl -fsS -o /dev/null "$SITE$path" || { echo "::error::$path failed"; exit 1; }
           done
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/no-such-page.html")
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/no-such-page")
           [ "$code" = 404 ] || { echo "::error::missing page returned $code, not 404"; exit 1; }
           for path in /.env /.git/config /server/index.js /.kv.sqlite3 /__error/503; do
             code=$(curl --max-time 15 -s -o /dev/null -w '%{http_code}' "$SITE$path")
