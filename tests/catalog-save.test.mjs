@@ -386,6 +386,20 @@ test('publishing an era without a hero is refused; new-era creates a draft and r
   assert.equal((await req(env, viewer, 'PUT', '/api/inventory/eras/beta', { opId: crypto.randomUUID(), era: ok.json.era, version: ok.json.version })).status, 403);
 });
 
+test('a physical-store era: active products save without photos, stay in inventory and never reach the website', async () => {
+  const { env, cookie } = await setup();
+  await admin(env, 'POST', { slug: 'shop', name: 'Shop' });
+  const shop = (await req(env, cookie, 'GET', '/api/inventory/eras')).json.eras.find(e => e.era.slug === 'shop');
+  const era = await req(env, cookie, 'PUT', '/api/inventory/eras/shop', { opId: crypto.randomUUID(), era: { ...shop.era, state: 'store' }, version: shop.version });
+  assert.deepEqual([era.status, era.json.era.state], [200, 'store']);
+  const item = { id: 'shop-cap', era: 'shop', status: 'active', name: 'Cap', priceCents: 2000, sizes: ['OS'], colors: [{ name: 'Black', hex: '#151515' }] };
+  assert.equal((await save(env, cookie, draft(item), null)).status, 200);
+  assert.deepEqual(errorsOf(await save(env, cookie, draft({ ...item, id: 'alpha-cap', era: 'alpha' }), null)), [400, 'invalid-product', ['photo-required']]);
+  assert.ok((await req(env, cookie, 'GET', '/api/inventory/products')).json.products.some(p => p.id === 'shop-cap'));
+  assert.ok(!(await callWithoutData('GET', '/api/eras', { env })).json.eras.some(e => e.slug === 'shop'));
+  assert.equal((await callWithoutData('GET', '/api/products/shop-cap', { env })).status, 404);
+});
+
 test('the era order has its own key: a reorder survives a later product save, and catalog:rev is never checked', async () => {
   const { env, cookie } = await setup();
   const g = (await req(env, cookie, 'GET', '/api/inventory/eras')).json;

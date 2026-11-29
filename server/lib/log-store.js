@@ -58,7 +58,7 @@ export async function healthExtras(env, now) {
     piece(() => mediaBytes(env, now.getTime())),
     piece(() => env.ORDERS.get('cron:lastRun')),
     piece(async () => (await listAll(env.ORDERS, 'email-retry:')).length),
-    piece(async () => (await listAll(env.ORDERS, 'digest-sent:')).at(-1)?.name.slice('digest-sent:'.length) ?? 'none'),
+    piece(async () => (await env.ORDERS.list({ prefix: 'digest-sent:', limit: 1, reverse: true })).keys[0]?.name.slice('digest-sent:'.length) ?? 'none'),
     piece(async () => (await env.ORDERS.get(REV_KEY, 'json'))?.rev),
   ]);
   return { diskFreeBytes, mediaBytes: media, lastCronAt, emailRetryCount, lastDigestDay, rev };

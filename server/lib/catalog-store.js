@@ -51,7 +51,7 @@ export async function loadCatalog(env) {
   if (!head) return { eras: [], products: [], media: {}, rev: null };
   const hit = cache.get(kv);
   if (hit?.rev === head.rev) return hit;
-  const read = async prefix => Promise.all((await listAll(kv, prefix)).map(({ name }) => kv.get(name, 'json')));
+  const read = async prefix => (await listAll(kv, prefix, { values: true })).map(({ value }) => JSON.parse(value));
   const [eraRecs, productRecs, order] = await Promise.all([read('era:'), read('product:'), kv.get(ERA_ORDER_KEY, 'json')]);
   const eraOrder = order ?? head.eraOrder ?? []; // data seeded before ERA_ORDER_KEY keeps its order in REV_KEY
   const media = {};

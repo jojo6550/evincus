@@ -125,7 +125,7 @@ test('a successful return marks the order paid once, releases the hold key, keep
   const aid = lastAttemptId(up);
   const r = await back(env, returnUrl(env, aid), { data: withTee({ costCents: 1500 }) });
   assert.equal(r.status, 303);
-  assert.equal(location(r), `/order.html?order=${id}&checkout=paid`);
+  assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   const o = order(env, id);
   assert.deepEqual([o.status, o.paymentStatus], ['PLACED', 'PAID']);
   assert.deepEqual(o.payment, { provider: 'wipay', transactionId: txnFor(aid), paidAt: new Date(NOW).toISOString(), chargedTotal: '84.37', currency: 'USD' });
@@ -192,7 +192,7 @@ test('two different successful transactions: paid by the first, the second recor
   await back(env, returnUrl(env, first));
   const r = await back(env, url2);
   await back(env, url2);
-  assert.equal(location(r), `/order.html?order=${id}&checkout=paid`);
+  assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   assert.equal(order(env, id).payment.transactionId, txnFor(first));
   assert.deepEqual(JSON.parse(env.ORDERS.store.get(`wipay-txn:${txnFor(second)}`).value), { orderId: id, attemptId: second, duplicate: true });
   const alerts = up.emails.filter(e => e.to[0] === 'owner@evincus.shop');
@@ -214,7 +214,7 @@ test('a bad hash, a sandbox ID on live, or another attempt\'s ID is failed, unpa
     const logs = captureLogs();
     let r;
     try { r = await back(env, path); } finally { logs.restore(); }
-    assert.equal(location(r), `/order.html?order=${id}&checkout=failed`);
+    assert.equal(location(r), `/order?order=${id}&checkout=failed`);
     assert.equal(order(env, id).paymentStatus, 'UNPAID');
     assert.equal(keysOf(env, 'wipay-txn:').length, 0);
     assert.ok(logs.lines.some(l => l.event === 'payment.hash_mismatch'));
@@ -228,7 +228,7 @@ test('a failed return marks the attempt failed; the next pay makes a new attempt
   await pay(env, id);
   const aid = lastAttemptId(up);
   const r = await back(env, returnUrl(env, aid, { status: 'failed' }));
-  assert.equal(location(r), `/order.html?order=${id}&checkout=failed`);
+  assert.equal(location(r), `/order?order=${id}&checkout=failed`);
   assert.equal(attempt(env, aid).state, 'failed');
   assert.equal(order(env, id).paymentStatus, 'UNPAID');
   await pay(env, id, { clock: at(NOW + 10000) });
@@ -263,7 +263,7 @@ test('return and status work in maintenance; pay does not', async () => {
   env.STATUS = 'maintenance';
   assert.equal((await pay(env, id)).status, 503);
   const r = await back(env, returnUrl(env, lastAttemptId(up)));
-  assert.equal(location(r), `/order.html?order=${id}&checkout=paid`);
+  assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   const s = await call('GET', `/api/orders/${id}/status`, { env });
   assert.equal(s.status, 200);
   assert.equal(s.json.paymentStatus, 'PAID');

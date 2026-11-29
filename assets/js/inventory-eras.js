@@ -21,6 +21,7 @@ export function moveSlug(order, slug, d) {
 export function eraStatus(e, now = new Date()) {
   if (e.state === 'draft') return 'Draft';
   if (e.state === 'archived') return 'Archived';
+  if (e.state === 'store') return 'Physical store';
   if (e.endsAt && new Date(e.endsAt) <= now) return 'Ended';
   if (e.dropsAt && new Date(e.dropsAt) > now) return `Drops ${DATE.format(new Date(e.dropsAt))}`;
   return 'Live';
@@ -160,9 +161,9 @@ function pageHtml(st, owner) {
         ${field('Drops at', 'e-drops', `<input id="e-drops" name="dropsAt" type="datetime-local" value="${esc(toLocal(e.dropsAt))}"${off}>`)}
         ${field('Ends at', 'e-ends', `<input id="e-ends" name="endsAt" type="datetime-local" value="${esc(toLocal(e.endsAt))}"${off}>`)}
       </div>
-      ${field('Status', 'e-state', `<select id="e-state" name="state"${off}>${[['draft', 'Draft'], ['published', 'Published'], ['archived', 'Archived']]
+      ${field('Status', 'e-state', `<select id="e-state" name="state"${off}>${[['draft', 'Draft'], ['published', 'Published'], ['archived', 'Archived'], ['store', 'Physical store']]
         .map(([k, v]) => `<option value="${k}"${e.state === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`)}
-      <p class="note">Publishing needs a tagline, a story and a hero photo.</p>
+      <p class="note">Publishing needs a tagline, a story and a hero photo. Physical store eras never show on the website; their products only track stock.</p>
     </section>
     <section class="card" aria-labelledby="h-hero"><h2 class="card__title" id="h-hero">Hero photo</h2>
       <div class="card__body">

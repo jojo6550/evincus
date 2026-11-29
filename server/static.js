@@ -6,7 +6,7 @@ import { loadSales } from './lib/sales.js';
 import { loadStock } from './lib/stock.js';
 import { MEDIA_NAME } from './lib/media.js';
 import { applySales, applyStock, publicView } from '../data/catalog.js';
-import { robotsTxt, sitemapXml, productHead, crawlable } from './lib/seo.js';
+import { robotsTxt, sitemapXml, productHead, productBody, crawlable } from './lib/seo.js';
 import { siteStatus } from './lib/http.js';
 
 // The public site: root .html pages, /assets/, /data/ and catalog photos under /media/ (from env.MEDIA). Nothing
@@ -38,7 +38,7 @@ function allowed(path) {
 // Pages linked from the current one are fetched when a visitor hovers or touches the link, so the click is served
 // from memory. Prefetch, never prerender: a prerendered page would run its scripts early and show a stale cart.
 const SPECULATION_RULES = JSON.stringify({
-  prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/api/*', '/products/*', '/newsletter.html'] } }] }, eagerness: 'moderate' }],
+  prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/api/*', '/products/*', '/newsletter'] } }] }, eagerness: 'moderate' }],
 });
 
 // The site's runtime settings. The API is same-origin, so API_BASE is always ''.
@@ -46,13 +46,21 @@ const CONFIG_JS = "export const API_BASE = '';\n";
 
 // /products/<id>: the storefront with that product's title, description, social card and Product JSON-LD in the
 // <head>, so search engines and link previews see the product. The page's own script opens the product view.
-async function productPage(id, { env, readFile, data, now }) {
-  const sales = env.ORDERS ? await loadSales(env, createLogger({ route: 'GET product page' })) : [];
+// The product dialog's body is filled too, so the HTML itself names the product.
+async function productPage(id, { env, readFile, catalog, now }) {
+  const [data, sales, page] = await Promise.all([
+    catalog(),
+    env.ORDERS ? loadSales(env, createLogger({ route: 'GET product page' })) : [],
+    readFile('index.html'),
+  ]);
   const view = publicView(applySales(data, sales, now), now);
   const p = view.products.find(x => x.id === id);
   if (!p) return null;
-  const html = new TextDecoder().decode(await readFile('index.html'));
-  return html.replace(/<!-- seo -->[\s\S]*?<!-- \/seo -->/, productHead(p, view.eras.find(e => e.slug === p.era)));
+  const era = view.eras.find(e => e.slug === p.era);
+  // Function replacements, so a "$" in product text is never read as a replacement pattern.
+  return new TextDecoder().decode(page)
+    .replace(/<!-- seo -->[\s\S]*?<!-- \/seo -->/, () => productHead(p, era, data.media))
+    .replace('<div class="pdp__body" id="pdpBody"></div>', () => productBody(p, era));
 }
 
 // `data` replaces the KV catalog (tests). Stock is applied so JSON-LD says OutOfStock exactly when the API says sold out.
@@ -71,13 +79,16 @@ async function staticResponse(req, { env = {}, readFile, statFile, data, now = n
   const errorPage = async code => send(await readFile(`${code}.html`), `${code}.html`, code, 'no-store');
 
   try {
-    let path;
-    try { path = decodeURIComponent(new URL(req.url).pathname); } catch { return await errorPage(404); }
+    let path, url;
+    try { url = new URL(req.url); path = decodeURIComponent(url.pathname); } catch { return await errorPage(404); }
+    // Clean URLs: /eras serves eras.html. Old .html links (bookmarks, sent emails, search results) 301 there, query kept.
+    const old = /^\/([a-z0-9-]+)\.html$/.exec(path);
+    if (old) return new Response(null, { status: 301, headers: { Location: `${old[1] === 'index' ? '/' : `/${old[1]}`}${url.search}`, 'Cache-Control': 'public, max-age=86400' } });
     if (path === '/') path = '/index.html';
+    else if (/^\/[a-z0-9-]+$/.test(path)) path += '.html';
     if (path === '/favicon.ico') path = '/assets/img/favicon.ico';
     // Staff stock the shop while the public site is closed, so the inventory page ignores STATUS.
-    const staffPage = path === '/inventory' || path === '/inventory.html';
-    if (path === '/inventory') path = '/inventory.html';
+    const staffPage = path === '/inventory.html';
     // Assets stay up for the 503 page itself, /data/ for the inventory app's modules (public when live anyway), media for
     // sent emails; newsletter.html so unsubscribe links keep working.
     const status = siteStatus(req, env);
@@ -87,11 +98,12 @@ async function staticResponse(req, { env = {}, readFile, statFile, data, now = n
     }
     if (path.toLowerCase() === '/assets/js/config.js') return send(CONFIG_JS, '/assets/js/config.js', 200, 'no-cache');
     if (path === '/robots.txt') return send(robotsTxt(crawlable(req.headers.get('host'))), path, 200, 'public, max-age=3600');
-    if (path === '/sitemap.xml') return send(sitemapXml(await catalog(), now), path, 200, 'public, max-age=3600');
+    // The sitemap lists every released product, sold out or not, so it skips the stock read.
+    if (path === '/sitemap.xml') return send(sitemapXml(data ?? await liveCatalog(env), now), path, 200, 'public, max-age=3600');
     if (path === '/speculation-rules.json') return send(SPECULATION_RULES, path, 200, 'public, max-age=3600');
     const product = /^\/products\/([a-z0-9-]+)$/.exec(path);
     if (product) {
-      const html = await productPage(product[1], { env, readFile, data: await catalog(), now });
+      const html = await productPage(product[1], { env, readFile, catalog, now });
       return html ? send(html, '/index.html') : await errorPage(404);
     }
     // Content-named, so a name never changes meaning. The name check runs before anything touches the disk.

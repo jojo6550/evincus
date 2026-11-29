@@ -13,5 +13,5 @@ test('policies describe WiPay payment, GCT, the fee, shipping and currency estim
 });
 
 test('the store footer links the shipping policy', () => {
-  assert.ok(read('index.html').includes('href="/policies.html#shipping"'));
+  assert.ok(read('index.html').includes('href="/policies#shipping"'));
 });

@@ -37,7 +37,7 @@ function card(era, count) {
       ${open ? '<span class="era-card__go mono">Shop this era →</span>' : ''}
     </div>`;
   return open
-    ? `<a class="era-card" href="index.html#era-${esc(era.slug)}">${body}</a>`
+    ? `<a class="era-card" href="/#era-${esc(era.slug)}">${body}</a>`
     : `<article class="era-card era-card--soon">${body}</article>`;
 }
 

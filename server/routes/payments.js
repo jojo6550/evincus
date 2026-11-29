@@ -22,7 +22,7 @@ export async function orderStatusRoute(req, c) {
 }
 
 const to = (orderId, outcome) => new Response(null, {
-  status: 303, headers: { Location: `/order.html?${orderId ? `order=${encodeURIComponent(orderId)}&` : ''}checkout=${outcome}` },
+  status: 303, headers: { Location: `/order?${orderId ? `order=${encodeURIComponent(orderId)}&` : ''}checkout=${outcome}` },
 });
 
 // GET /api/payments/wipay/return: WiPay sends the browser here. The query string is untrusted; only a hash over our

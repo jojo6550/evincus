@@ -57,7 +57,7 @@ export function receiptEmail(r, site) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;border-top:1px solid ${C.char}">${itemRows(r.lines)}</table>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px">${chargeTable(r)}</table>`, C.ink, '20px 24px'),
     where ? block(where, C.ink, '12px 24px 20px') : '',
-    block(`${text(`You can ask for a refund within 24 hours of this payment: see the <a href="${esc(site)}/policies.html#refund" style="color:${C.bone}">refund policy</a>. The processing fee is non-refundable.`, C.smoke, 13)}
+    block(`${text(`You can ask for a refund within 24 hours of this payment: see the <a href="${esc(site)}/policies#refund" style="color:${C.bone}">refund policy</a>. The processing fee is non-refundable.`, C.smoke, 13)}
       <div style="padding:16px 0 20px">${text('Questions about your order? DM @evincus.sw on Instagram with your order reference.', C.smoke, 13)}</div>
       ${button('https://www.instagram.com/evincus.sw/', 'Message us')}`, C.ink, '12px 24px 32px'),
   ].join('');
