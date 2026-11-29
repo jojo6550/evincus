@@ -196,7 +196,7 @@ export function pageHtml(pg, { conflict, eraName, photos }) {
         ${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}"${attr(e.status === k, 'selected')}>${v}</option>`).join('')}
       </select>
     </div>
-    <p class="pp__sub">${pg.isNew ? 'Shoppers can’t see it until it’s Active and its era is live.' : `${esc(eraName)} era · ${plural(Object.keys(pg.stock).length, 'variant')} · ${available} available${o.status === 'active' ? ` · <a href="/products/${encodeURIComponent(o.id)}" target="_blank" rel="noopener">View on store ↗</a>` : ''}`}</p>
+    <p class="pp__sub">${pg.isNew ? 'Shoppers can’t see it until it’s Active and its era is live.' : `${esc(eraName)} era · ${plural(Object.keys(pg.stock).length, 'variant')} · ${available} available${o.status === 'active' && pg.eras?.find(x => x.slug === o.era)?.state !== 'store' ? ` · <a href="/products/${encodeURIComponent(o.id)}" target="_blank" rel="noopener">View on store ↗</a>` : ''}`}</p>
     <div class="pp__cols">
       <div class="pp__col">
         <section class="card" aria-labelledby="h-photos"><h2 class="card__title" id="h-photos">Photos <small>per colour · first is the cover</small></h2><div class="card__body" id="photos-body">${photos}</div></section>

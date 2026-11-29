@@ -30,7 +30,7 @@ test('/ serves index.html as uncached HTML', async () => {
 
 test('root pages, assets and data are served with their types', async () => {
   for (const [path, type, cache] of [
-    ['/eras.html', 'text/html; charset=utf-8', 'no-cache'],
+    ['/eras', 'text/html; charset=utf-8', 'no-cache'],
     ['/assets/css/index.css', 'text/css; charset=utf-8', 'public, max-age=600'],
     ['/assets/fonts/CruJones.ttf', 'font/ttf', 'public, max-age=2592000'],
     ['/data/site.json', 'application/json; charset=utf-8', 'public, max-age=600'],
@@ -45,12 +45,21 @@ test('root pages, assets and data are served with their types', async () => {
 
 test('nothing outside the allowlist is served, however the path is written', async () => {
   for (const path of ['/README.md', '/server/index.js', '/.env', '/package.json', '/assets/.hidden', '/assets/%2e%2e%2f.env',
-    '/assets/..%5c.env', '/data/%00x', '/assets/', '/assets', '/nope.html', '/INDEX.HTML', '/assets//css/index.css', '/%E0%A4%A',
+    '/assets/..%5c.env', '/data/%00x', '/assets/', '/assets', '/nope', '/nope.html/', '/INDEX.HTML', '/assets//css/index.css', '/%E0%A4%A',
     '/assets/%252e%252e/package.json', '/assets/%252e%252e/%252eenv', '/data/%252e./package.json', '/assets/%2e%2e/package.json']) {
     const r = await get(path);
     assert.equal(r.status, 404, path);
     assert.equal(await r.text(), 'not found', path);
   }
+});
+
+test('old .html page URLs 301 to the clean path, query kept, so the address bar never shows .html', async () => {
+  for (const [from, to] of [['/eras.html', '/eras'], ['/index.html', '/'], ['/newsletter.html?a=confirm&id=1&t=x', '/newsletter?a=confirm&id=1&t=x'], ['/order.html?order=EV-1', '/order?order=EV-1']]) {
+    const r = await get(from);
+    assert.equal(r.status, 301, from);
+    assert.equal(r.headers.get('location'), to, from);
+  }
+  assert.equal(await (await get('/eras')).text(), 'eras');
 });
 
 test('the conventional favicon URL serves the current icon, including HEAD requests', async () => {
@@ -134,7 +143,7 @@ test('robots.txt allows crawling only on the live domain, whatever ENVIRONMENT s
     const text = await r.text();
     assert.match(text, /^Allow: \/$/m, host);
     assert.match(text, /^Disallow: \/api\/$/m, host);
-    assert.match(text, /^Sitemap: https:\/\/www\.evincus\.shop\/sitemap\.xml$/m, host);
+    assert.match(text, /^Sitemap: https:\/\/evincus\.shop\/sitemap\.xml$/m, host);
   }
   for (const host of ['evincus-dev.onrender.com', 'localhost:8000', 'evincus.shop.evil.test', null]) {
     assert.match(await (await robots(host)).text(), /^Disallow: \/$/m, String(host));
@@ -145,7 +154,7 @@ test('/inventory serves the noindex shell, also while the store is closed', asyn
   const pages = { 'inventory.html': '<meta name="robots" content="noindex">', 'restocking.html': 'restocking' };
   const at = (path, STATUS) => serveStatic(new Request(`https://shop.test${path}`, { headers: { host: 'shop.test' } }), { env: { STATUS }, readFile: async p => new TextEncoder().encode(pages[p]) });
   for (const STATUS of [undefined, 'stocking', 'maintenance']) {
-    for (const path of ['/inventory', '/inventory.html']) {
+    for (const path of ['/inventory']) {
       const r = await at(path, STATUS);
       assert.equal(r.status, 200, `${path} ${STATUS}`);
       assert.equal(r.headers.get('content-type'), 'text/html; charset=utf-8');
@@ -171,13 +180,26 @@ test('sitemap.xml lists released products with their images and hides unreleased
   const r = await serveStatic(new Request('https://shop.test/sitemap.xml'), { env: {}, readFile, data });
   assert.equal(r.headers.get('content-type'), 'application/xml; charset=utf-8');
   const xml = await r.text();
-  assert.match(xml, /<loc>https:\/\/www\.evincus\.shop\/products\/shown-tee<\/loc>/);
-  assert.match(xml, /<image:loc>https:\/\/www\.evincus\.shop\/data\/eras\/live\/img\/a\.jpg<\/image:loc>/);
+  assert.match(xml, /<loc>https:\/\/evincus\.shop\/products\/shown-tee<\/loc>/);
+  assert.match(xml, /<image:loc>https:\/\/evincus\.shop\/data\/eras\/live\/img\/a\.jpg<\/image:loc>/);
   assert.doesNotMatch(xml, /secret-tee/);
 });
 
+test('sitemap.xml gives lastmod for products saved with updatedAt', async () => {
+  const data = {
+    eras: [{ slug: 'live', name: 'Live', dropsAt: null, endsAt: null }],
+    products: [
+      { id: 'saved-tee', era: 'live', sizes: ['M'], colors: [{ name: 'Black' }], updatedAt: '2026-11-20T09:30:00.000Z' },
+      { id: 'seeded-tee', era: 'live', sizes: ['M'], colors: [{ name: 'Black' }] },
+    ],
+  };
+  const xml = await (await serveStatic(new Request('https://shop.test/sitemap.xml'), { env: {}, readFile, data })).text();
+  assert.match(xml, /products\/saved-tee<\/loc><lastmod>2026-11-20<\/lastmod>/);
+  assert.match(xml, /products\/seeded-tee<\/loc><priority>/);
+});
+
 test('/products/<id> serves the storefront with that product in the head, and 404s unknown ids', async () => {
-  const page = { 'index.html': '<head><!-- seo --><title>Home</title><!-- /seo --></head>shop', '404.html': 'not found' };
+  const page = { 'index.html': '<head><!-- seo --><title>Home</title><!-- /seo --></head><div class="pdp__body" id="pdpBody"></div>shop', '404.html': 'not found' };
   const readPage = async path => { if (!(path in page)) throw Object.assign(new Error('missing'), { code: 'ENOENT' }); return new TextEncoder().encode(page[path]); };
   const env = makeEnv(); await seedFromFixture(env);
   const at = path => serveStatic(new Request(`https://shop.test${path}`), { env, readFile: readPage, now: new Date(NOW) });
@@ -186,18 +208,26 @@ test('/products/<id> serves the storefront with that product in the head, and 40
   assert.equal(r.headers.get('content-type'), 'text/html; charset=utf-8');
   const html = await r.text();
   assert.match(html, /<title>Alpha &lt;Tee&gt; \| Evincus Streetwear<\/title>/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/www\.evincus\.shop\/products\/alpha-tee">/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/www\.evincus\.shop\/media\/[0-9a-f]{24}-960\.webp">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/evincus\.shop\/products\/alpha-tee">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/evincus\.shop\/media\/[0-9a-f]{24}-960\.webp">/);
   assert.doesNotMatch(html, /<title>Home<\/title>/);
   assert.match(html, /shop$/);
+  assert.match(html, /<meta property="og:image:width" content="960">/);
+  assert.match(html, /<div class="pdp__body" id="pdpBody"><h2 id="pdpName">Alpha &lt;Tee&gt;<\/h2><p>Alpha &lt;Tee&gt; from the Alpha collection[^<]*<\/p><p>US\$34\.99<\/p><\/div>/);
   const ld = html => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)[1]);
-  assert.equal(ld(html)['@type'], 'Product');
-  assert.equal(ld(html).offers.price, '34.99');
-  assert.equal(ld(html).offers.priceCurrency, 'USD');
-  assert.equal(ld(html).offers.availability, 'https://schema.org/InStock');
-  assert.equal(ld(html).brand.name, 'Evincus Streetwear');
-  // Stock comes from KV, so the page agrees with the API: alpha-hood has none left.
-  assert.equal(ld(await (await at('/products/alpha-hood')).text()).offers.availability, 'https://schema.org/OutOfStock');
+  const group = ld(html);
+  assert.equal(group['@type'], 'ProductGroup');
+  assert.equal(group.productGroupID, 'alpha-tee');
+  assert.equal(group.brand.name, 'Evincus Streetwear');
+  assert.deepEqual(group.hasVariant.map(v => [v.color, v.size]), [['Black, white print', 'S'], ['Black, white print', 'M'], ['White', 'S'], ['White', 'M']]);
+  const [first] = group.hasVariant;
+  assert.equal(first.offers.price, '34.99');
+  assert.equal(first.offers.priceCurrency, 'USD');
+  assert.equal(first.offers.availability, 'https://schema.org/InStock');
+  assert.equal(first.offers.hasMerchantReturnPolicy.merchantReturnDays, 1);
+  // Stock comes from KV, so the page agrees with the API: White / M and all of alpha-hood have none left.
+  assert.equal(group.hasVariant[3].offers.availability, 'https://schema.org/OutOfStock');
+  assert.equal(ld(await (await at('/products/alpha-hood')).text()).hasVariant[0].offers.availability, 'https://schema.org/OutOfStock');
   for (const path of ['/products/nope', '/products/future-tee', '/products/', '/products/alpha-tee/x']) {
     assert.equal((await at(path)).status, 404, path);
   }
@@ -243,13 +273,13 @@ test('pages name the speculation rules, which prefetch site links but never API 
   assert.equal(r.headers.get('content-type'), 'application/speculationrules+json');
   const rules = await r.json();
   assert.equal(rules.prerender, undefined);
-  assert.deepEqual(rules.prefetch[0].where.and[1].not.href_matches, ['/api/*', '/products/*', '/newsletter.html']);
+  assert.deepEqual(rules.prefetch[0].where.and[1].not.href_matches, ['/api/*', '/products/*', '/newsletter']);
 });
 
 test('STATUS closes the public domain with a 503 page, never the onrender.com dev link', async () => {
   const pages = { ...FILES, 'newsletter.html': 'nl', 'order.html': 'order', 'restocking.html': 'restocking' };
   const at = (STATUS, host, path) => serveStatic(new Request(`https://${host}${path}`, { headers: { host } }), { env: { STATUS }, readFile: async p => new TextEncoder().encode(pages[p]) });
-  for (const path of ['/', '/eras.html', '/products/x', '/robots.txt']) {
+  for (const path of ['/', '/eras', '/products/x', '/robots.txt']) {
     const r = await at('stocking', 'WWW.Evincus.shop:443', path);
     assert.equal(r.status, 503, path);
     assert.equal(await r.text(), 'restocking', path);
@@ -259,9 +289,9 @@ test('STATUS closes the public domain with a 503 page, never the onrender.com de
   assert.equal(await (await at('stockng', 'evincus.shop', '/')).text(), 'down', 'a typo closes the store');
   assert.equal(await (await at('live', 'evincus.shop', '/')).text(), 'home');
   assert.equal((await at('stocking', 'evincus.shop', '/assets/css/index.css')).status, 200);
-  assert.equal((await at('stocking', 'evincus.shop', '/newsletter.html')).status, 200);
-  assert.equal((await at('stocking', 'evincus.shop', '/order.html')).status, 200, 'a customer back from WiPay sees their order');
-  assert.equal((await at('stocking', 'evincus.shop', '/index.html')).status, 503);
+  assert.equal((await at('stocking', 'evincus.shop', '/newsletter')).status, 200);
+  assert.equal((await at('stocking', 'evincus.shop', '/order')).status, 200, 'a customer back from WiPay sees their order');
+  assert.equal((await at('stocking', 'evincus.shop', '/index')).status, 503);
   const dev = await at('stocking', 'evincus-dev.onrender.com', '/');
   assert.equal(dev.status, 200);
   assert.equal(await dev.text(), 'home');

@@ -40,6 +40,17 @@ test('list filters by string prefix and returns metadata only where set', { skip
   assert.equal((await s.list()).keys.length, 4);
 });
 
+test('list returns values on request, chunked ones whole, and lists newest first in reverse', { skip }, async t => {
+  const { s } = await open(t);
+  const big = 'x'.repeat(CHUNK * 2 + 5);
+  await s.put('d:1', 'one');
+  await s.put('d:2', big);
+  await s.put('d:3', 'three', { metadata: { n: 3 } });
+  assert.deepEqual((await s.list({ prefix: 'd:', values: true })).keys,
+    [{ name: 'd:1', value: 'one' }, { name: 'd:2', value: big }, { name: 'd:3', metadata: { n: 3 }, value: 'three' }]);
+  assert.deepEqual((await s.list({ prefix: 'd:', limit: 1, reverse: true })).keys, [{ name: 'd:3', metadata: { n: 3 } }]);
+});
+
 test('list pages with a cursor', { skip }, async t => {
   const { s } = await open(t);
   for (let i = 0; i < 5; i++) await s.put(`k:${i}`, String(i));

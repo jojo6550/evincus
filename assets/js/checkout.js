@@ -124,7 +124,7 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
       remember({ ...pending, orderId: order.id });
       placed = true;
       const payment = await api('POST', `/api/orders/${encodeURIComponent(order.id)}/pay`, {});
-      if (payment?.paid) location.assign(`/order.html?order=${encodeURIComponent(order.id)}`);
+      if (payment?.paid) location.assign(`/order?order=${encodeURIComponent(order.id)}`);
       else if (typeof payment?.url === 'string') location.assign(payment.url);
       else throw new ApiError(0, null);
     } catch (err) {

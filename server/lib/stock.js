@@ -82,11 +82,11 @@ export async function adjustStock(env, { opId, productId, changes, reason, note 
 }
 
 // Pages through every key under a prefix.
-export async function listAll(kv, prefix) {
+export async function listAll(kv, prefix, opts) {
   const keys = [];
   let cursor;
   for (;;) {
-    const page = await kv.list({ prefix, cursor });
+    const page = await kv.list({ ...opts, prefix, cursor });
     keys.push(...page.keys);
     if (page.list_complete) return keys;
     cursor = page.cursor;
@@ -94,11 +94,10 @@ export async function listAll(kv, prefix) {
 }
 
 export async function loadStock(env) {
-  const names = (await listAll(env.ORDERS, 'stock:')).map(k => k.name);
-  const docs = await Promise.all(names.map(name => env.ORDERS.get(name, 'json')));
+  // One list read, not a get per product: this runs on every catalog, quote and product-page request.
   const out = new Map();
-  names.forEach((name, i) => {
-    for (const [variant, s] of Object.entries(docs[i] ?? {})) out.set(`${name.slice('stock:'.length)}|${variant}`, { onHand: s.onHand ?? 0, committed: s.committed ?? 0 });
-  });
+  for (const { name, value } of await listAll(env.ORDERS, 'stock:', { values: true })) {
+    for (const [variant, s] of Object.entries(JSON.parse(value))) out.set(`${name.slice('stock:'.length)}|${variant}`, { onHand: s.onHand ?? 0, committed: s.committed ?? 0 });
+  }
   return out;
 }

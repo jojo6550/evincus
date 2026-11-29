@@ -65,7 +65,8 @@ export function validateProduct(p, { eras = [], products = [], stock = {}, curre
     check(p.priceCents === null, 'price-required');
     check(!sizes.length, 'sizes-required');
     check(!colors.length, 'colors-required');
-    check(!photos.flatMap(arr).length, 'photo-required');
+    // A physical-store era is never on the website, so its products only need what inventory records.
+    check(!photos.flatMap(arr).length && eras.find(e => e.slug === p.era)?.state !== 'store', 'photo-required');
   }
   const skus = isObject(p.skus) ? colors.flatMap(c => sizes.map(s => p.skus[`${c.name}|${s}`])).filter(s => s !== undefined) : null;
   check(!skus?.every(s => typeof s === 'string' && s === s.trim() && s.length >= 1 && s.length <= 64), 'sku-invalid');
@@ -208,7 +209,8 @@ export function validateEra(e) {
   check(!isText(e.tagline ?? '', 200), 'tagline-invalid');
   check(!isText(e.story ?? '', 5000), 'story-invalid');
   check(e.hero != null && !isRef(e.hero), 'hero-invalid');
-  check(!['draft', 'published', 'archived'].includes(e.state), 'state-invalid');
+  // 'store': a physical-store era, kept off the website (only 'published' eras are public) but tracked in inventory.
+  check(!['draft', 'published', 'archived', 'store'].includes(e.state), 'state-invalid');
   check(!isIso(e.dropsAt ?? null), 'drops-at-invalid');
   check(!isIso(e.endsAt ?? null), 'ends-at-invalid');
   if (e.state === 'published') {

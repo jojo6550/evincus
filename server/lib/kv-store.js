@@ -118,14 +118,20 @@ export function kvStore(kv, { now = Date.now } = {}) {
     throw new Error('KV write kept conflicting');
   }
 
-  async function list({ prefix = '', cursor, limit = 1000 } = {}) {
+  // `values` returns each key's text too: the heads are read anyway, so it saves a get per key. `reverse` lists newest key first.
+  async function list({ prefix = '', cursor, limit = 1000, values = false, reverse = false } = {}) {
     const selector = prefix ? { start: headKey(prefix), end: headKey(after(prefix)) } : { prefix: ['s'] };
-    const iter = kv.list(selector, { limit, cursor });
+    const iter = kv.list(selector, { limit, cursor, reverse });
     const keys = [];
     let seen = 0;
     for await (const entry of iter) {
       seen++;
-      if (live(entry.value)) keys.push(entry.value.m === null ? { name: entry.key[1] } : { name: entry.key[1], metadata: entry.value.m });
+      if (!live(entry.value)) continue;
+      const name = entry.key[1];
+      const key = entry.value.m === null ? { name } : { name, metadata: entry.value.m };
+      // A chunk set replaced since the list read: fall back to a fresh get.
+      if (values) key.value = await text(name, entry.value) ?? (await getEntry(name)).value;
+      if (!values || key.value !== null) keys.push(key);
     }
     return seen < limit ? { keys, list_complete: true } : { keys, list_complete: false, cursor: iter.cursor };
   }

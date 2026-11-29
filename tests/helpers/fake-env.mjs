@@ -46,8 +46,10 @@ export function fakeKV({ pageSize = 1000 } = {}) {
       for (const key of deletes) remove(key);
       return true;
     },
-    async list({ prefix = '', cursor, limit = pageSize } = {}) {
-      const all = [...store.keys()].filter(k => k.startsWith(prefix)).sort().map(name => ({ name, ...(store.get(name).opts.metadata && { metadata: store.get(name).opts.metadata }) }));
+    async list({ prefix = '', cursor, limit = pageSize, values = false, reverse = false } = {}) {
+      const names = [...store.keys()].filter(k => k.startsWith(prefix)).sort();
+      if (reverse) names.reverse();
+      const all = names.map(name => ({ name, ...(store.get(name).opts.metadata && { metadata: store.get(name).opts.metadata }), ...(values && { value: store.get(name).value }) }));
       const at = Number(cursor ?? 0);
       const keys = all.slice(at, at + Math.min(limit, pageSize));
       const end = at + keys.length;

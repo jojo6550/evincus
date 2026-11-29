@@ -58,7 +58,7 @@ export const shell = ({ title, kicker, preview, body, site = DEFAULT_SITE, foote
       </td>
     </tr></table>
     <div style="padding:16px 0;line-height:2">
-      ${footLink(`${site}/index.html#shop`, 'Shop')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink(`${site}/eras.html`, 'Eras')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink('https://www.instagram.com/evincus.sw/', 'Instagram')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink('https://www.tiktok.com/@_evincus_', 'TikTok')}
+      ${footLink(`${site}/#shop`, 'Shop')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink(`${site}/eras`, 'Eras')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink('https://www.instagram.com/evincus.sw/', 'Instagram')}&nbsp;&nbsp;&middot;&nbsp;&nbsp;${footLink('https://www.tiktok.com/@_evincus_', 'TikTok')}
     </div>
     <p style="margin:0;font-family:${BODY};font-size:12px;line-height:1.6;color:${C.smoke}">${footerNote}</p>
   </td></tr>
