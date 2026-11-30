@@ -64,7 +64,7 @@ document.getElementById('teasers').innerHTML = ERAS.filter(e => e.status === 'up
       <span class="mono u-hazard">Coming soon</span>
       <h3>${esc(e.name)}</h3>
       ${e.tagline ? `<p>${esc(e.tagline)}</p>` : ''}
-      <p class="mono u-smoke">Drops ${esc(when)}. Follow <a href="https://www.instagram.com/evincus.sw/" target="_blank" rel="noopener">@evincus.sw</a> to catch it first.</p>
+      <p class="mono u-smoke">Drops ${esc(when)}. <a href="#signup">Get the drop email</a> or follow <a href="https://www.instagram.com/evincus.sw/" target="_blank" rel="noopener">@evincus.sw</a> to catch it first.</p>
     </div>
   </article>`;
 }).join('');
@@ -93,4 +93,15 @@ fromHash();
 window.addEventListener('hashchange', fromHash);
 // order.html's "Back to cart" after a payment that didn't go through.
 if (location.hash === '#cart') { history.replaceState(null, '', location.pathname); openBag(); }
+// The cart reminder email's link carries its cart ([[id, colour, size, qty]]), so it reopens on any device.
+const shared = new URLSearchParams(location.search).get('bag');
+if (shared) {
+  try {
+    for (const [id, color, size, qty] of JSON.parse(shared)) {
+      if (typeof id === 'string' && typeof color === 'string' && typeof size === 'string' && !cart.rawItems().some(i => i.key === `${id}|${color}|${size}`)) cart.add(id, color, size, qty);
+    }
+  } catch { /* a mangled link restores nothing */ }
+  history.replaceState(null, '', '/');
+  openBag();
+}
 initSignup();

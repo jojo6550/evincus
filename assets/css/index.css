@@ -618,6 +618,18 @@ button.btn--line:disabled { background: transparent; color: var(--bone); }
 .pdp__facts { margin: 0; display: grid; gap: 14px; border-top: 1px solid var(--char); padding-top: 16px; }
 .pdp__facts dt { color: var(--smoke); }
 .pdp__facts dd { margin: 4px 0 0; color: var(--smoke); font-size: 14px; }
+.pdp__desc { margin: -6px 0 0; white-space: pre-line; }
+.pdp__low { margin: -8px 0 0; color: var(--hazard); font-size: 11px; letter-spacing: .1em; }
+.pdp__low[hidden], .pdp__notify[hidden] { display: none; }
+.pdp__notify { display: grid; gap: 10px; }
+.pdp__notify > p { margin: 0; color: var(--smoke); font-size: 11px; letter-spacing: .1em; }
+.pdp__notify .note { margin: 0; }
+.pdp__set { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--char); background: var(--ash); color: inherit; text-decoration: none; transition: border-color .2s; }
+.pdp__set:hover, .pdp__set:focus-visible { border-color: var(--bone); }
+.pdp__set img { width: 72px; height: 72px; object-fit: contain; background: #fff; }
+.pdp__set > span { display: grid; gap: 4px; min-width: 0; }
+.pdp__set .mono { font-size: 11px; letter-spacing: .1em; }
+.pdp__set b { font-weight: 900; font-variation-settings: "wdth" 125; text-transform: uppercase; font-size: 18px; line-height: 1; overflow-wrap: anywhere; }
 
 @media (min-width: 720.02px) {
   .pdp { width: min(1080px, calc(100% - 32px)); height: fit-content; max-height: calc(100dvh - 48px); border: 2px solid var(--bone); }
