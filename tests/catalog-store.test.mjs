@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { ERAS } from '../data/eras/index.js';
 import manifest from '../assets/js/image-manifest.js';
-import { seedCatalog, loadCatalog, defaultSku, REV_KEY, ERA_ORDER_KEY, eraKey, productKey } from '../server/lib/catalog-store.js';
+import { seedCatalog, loadCatalog, defaultSku, migrateToJmd, CURRENCY_KEY, REV_KEY, ERA_ORDER_KEY, eraKey, productKey } from '../server/lib/catalog-store.js';
 import { validateProduct, validateEra } from '../server/lib/catalog-save.js';
 import { loadStock, stockKey, stockDoc } from '../server/lib/stock.js';
 import { makeEnv, fakeKV, fakeMedia } from './helpers/fake-env.mjs';
+import { skip, fileKv } from './helpers/deno-kv.mjs';
+import { kvStore } from '../server/lib/kv-store.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const fresh = (kv = fakeKV()) => makeEnv({ ORDERS: kv, MEDIA: fakeMedia() });
@@ -146,4 +148,45 @@ test('the era files seed 30 per product outside core', async () => {
   const stock = await loadStock(env);
   const total = p => p.colors.flatMap(c => p.sizes.map(s => stock.get(`${p.id}|${c.name}|${s}`).onHand)).reduce((a, b) => a + b, 0);
   for (const p of ERAS.filter(m => m.era.slug !== 'core').flatMap(m => m.products)) assert.equal(total(p), 30, p.id);
+});
+
+test('migrateToJmd: once, era-file prices for listed products, converted otherwise; a seeded catalog is already JMD', async () => {
+  const seeded = fresh();
+  await seedCatalog(seeded, { modules: ERAS, manifest, root, seedStock: 1 });
+  assert.equal(await seeded.ORDERS.get(CURRENCY_KEY), 'JMD');
+  assert.equal(await migrateToJmd(seeded, { modules: ERAS, rate: 157 }), false);
+  assert.equal(await migrateToJmd(fresh(), { modules: ERAS, rate: 157 }), false, 'unseeded: nothing to move');
+
+  const env = fresh();
+  const usd = (id, over) => env.ORDERS.put(productKey(id), JSON.stringify({ id, era: 'core', priceCents: 3499, costCents: 1000, ...over }));
+  await usd('99-tee', { salePriceCents: 2999 });
+  await usd('old-cap', { priceCents: 2550, salePriceCents: 2000, jmdPriceCents: 450000, jmdSalePriceCents: 350000 });
+  await usd('new-bag', { priceCents: 2550, salePriceCents: 2000 });
+  await env.ORDERS.put(REV_KEY, JSON.stringify({ rev: 'a', eraOrder: ['core'] }));
+  assert.equal(await migrateToJmd(env, { modules: ERAS, rate: 157.3 }), true);
+  const rec = async id => JSON.parse(await env.ORDERS.get(productKey(id)));
+  assert.deepEqual(await rec('99-tee'), { id: '99-tee', era: 'core', priceCents: 600000, costCents: 157300, salePriceCents: 471700 });
+  assert.deepEqual(await rec('old-cap'), { id: 'old-cap', era: 'core', priceCents: 450000, costCents: 157300, salePriceCents: 350000 });
+  assert.deepEqual(await rec('new-bag'), { id: 'new-bag', era: 'core', priceCents: 401100, costCents: 157300, salePriceCents: 314600 });
+  const head = await env.ORDERS.get(REV_KEY, 'json');
+  assert.notEqual(head.rev, 'a');
+  assert.deepEqual(head.eraOrder, ['core'], 'the REV_KEY era-order fallback survives');
+  assert.equal(await migrateToJmd(env, { modules: ERAS, rate: 157.3 }), false, 'never twice');
+  assert.equal((await rec('99-tee')).priceCents, 600000);
+  const norate = fresh();
+  await norate.ORDERS.put(REV_KEY, '{"rev":"x"}');
+  await assert.rejects(migrateToJmd(norate, { modules: ERAS, rate: NaN }));
+});
+
+test('migrateToJmd fits real KV commits with many products, and a rerun after a crash converts nothing twice', { skip }, async t => {
+  const env = { ORDERS: kvStore(await fileKv(t)) };
+  for (let i = 0; i < 12; i++) await env.ORDERS.put(productKey(`p${i}`), JSON.stringify({ id: `p${i}`, priceCents: 1000, costCents: 0 }));
+  await env.ORDERS.put(REV_KEY, JSON.stringify({ rev: 'a' }));
+  // A crash after p0 was converted: its done key is there, the marker isn't.
+  await env.ORDERS.put(productKey('p0'), JSON.stringify({ id: 'p0', priceCents: 157000, costCents: 0 }));
+  await env.ORDERS.put('catalog:jmd-done:p0', '');
+  assert.equal(await migrateToJmd(env, { modules: [], rate: 157 }), true);
+  const prices = await Promise.all(Array.from({ length: 12 }, async (_, i) => JSON.parse(await env.ORDERS.get(productKey(`p${i}`))).priceCents));
+  assert.deepEqual(new Set(prices), new Set([157000]));
+  assert.equal(await env.ORDERS.get(CURRENCY_KEY), 'JMD');
 });

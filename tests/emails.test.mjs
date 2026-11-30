@@ -133,7 +133,7 @@ test('a paid receipt shows Jamaica paid time, transaction, the four money rows, 
   const { receiptEmail } = await import('../server/emails/receipt.js');
   const { html } = receiptEmail(paidPickup(), 'https://evincus.shop');
   for (const s of ['Oct 24, 2026, 7:00 AM', 'SB-12-1-Ab3dE5gH7jK9mN1p-20261024120000', 'Subtotal', '$69.98', 'GCT (15%)', '$10.50',
-    'Processing fee (4.83%, non-refundable)', '$3.89', '$84.37 USD', 'TrendyHatz', 'https://evincus.shop/policies#refund', 'within 24 hours']) assert.ok(html.includes(s), s);
+    'Processing fee (4.83%, non-refundable)', '$3.89', '$84.37 JMD', 'TrendyHatz', 'https://evincus.shop/policies#refund', 'within 24 hours']) assert.ok(html.includes(s), s);
   assert.ok(!html.includes('No payment was collected'));
   assert.ok(html.includes('Alpha &lt;Tee&gt;'));
 });
@@ -152,7 +152,7 @@ test('a legacy not-collected order still renders in the receipt and the summary 
   const legacy = { ...paidPickup(), paymentStatus: 'NOT_COLLECTED', payment: undefined, taxCents: undefined, feeCents: undefined, taxBps: undefined, feeBps: undefined, totalCents: 6998,
     customer: { name: 'Ann Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, payer: { name: 'Ann Lee', email: 'ann@example.com' }, address: undefined, notes: 'hi' };
   const shown = await revealOrder(makeEnv(), legacy);
-  assert.ok(receiptEmail(shown, 'https://evincus.shop').html.includes('$69.98 USD'));
+  assert.ok(receiptEmail(shown, 'https://evincus.shop').html.includes('$69.98 JMD'));
   const rows = recordRows(shown);
   assert.ok(rows.some(([k, v]) => k === 'Customer' && v === 'Ann Lee <ann@example.com>'));
   assert.ok(!rows.some(([k]) => k.startsWith('GCT')));

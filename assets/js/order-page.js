@@ -2,10 +2,11 @@
 export const PENDING_KEY = 'evincus_pending_checkout';
 
 // Paid and this tab's pending checkout is that order: its items leave the cart, once. -> { view, consumed }.
+// 'unconfirmed': WiPay may have charged the card but the server could not confirm it (checkout=error).
 export function settleReturn({ params, pending, cart, status }) {
   const order = params.get('order');
   const paid = status?.paymentStatus === 'PAID' && status.id === order;
-  if (!paid) return { view: 'failed', consumed: false };
+  if (!paid) return { view: params.get('checkout') === 'error' ? 'unconfirmed' : 'failed', consumed: false };
   if (pending?.orderId !== order) return { view: 'paid', consumed: false };
   cart.consume(pending.items);
   return { view: 'paid', consumed: true };
@@ -38,7 +39,8 @@ async function boot(root) {
   try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null'); } catch { /* storage blocked */ }
   const { view, consumed } = settleReturn({ params, pending, cart, status });
   if (consumed) { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ } }
-  history.replaceState(null, '', location.pathname);
+  // Checkout reads this so it warns before a second payment.
+  if (view === 'unconfirmed' && pending?.orderId === order) { try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, unconfirmed: true })); } catch { /* storage blocked */ } }
   root.dataset.view = view;
   if (view === 'paid') {
     show('Payment received', 'Your receipt is on its way to the email you entered.');
@@ -49,6 +51,9 @@ async function boot(root) {
     $('orderDetails').hidden = false;
     $('orderRefund').hidden = false;
     $('orderShop').hidden = false;
+  } else if (view === 'unconfirmed') {
+    show("We couldn't confirm your payment", `Your card may have been charged, so please don't pay again. Contact us with order reference ${order} and we'll check it with WiPay.`);
+    $('orderContact').hidden = false;
   } else {
     show("Payment didn't go through", 'Nothing was charged for this attempt. Your cart still has your items, so you can pay again.');
     $('orderCart').hidden = false;

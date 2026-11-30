@@ -32,7 +32,7 @@ const txnFor = aid => `SB-12-1-${aid}-20261024120000`;
 const returnUrl = (env, aid, { status = 'success', txn = txnFor(aid), hash } = {}) => {
   const a = attempt(env, aid);
   const h = hash ?? md5(txn + formatTotal(a.totalCents) + '123');
-  return `/api/payments/wipay/return?status=${status}&transaction_id=${txn}&order_id=${aid}&total=${formatTotal(a.totalCents)}&currency=USD&date=2026-10-03&${status === 'success' ? `hash=${h}` : 'message=Declined'}`;
+  return `/api/payments/wipay/return?status=${status}&transaction_id=${txn}&order_id=${aid}&total=${formatTotal(a.totalCents)}&currency=JMD&date=2026-10-03&${status === 'success' ? `hash=${h}` : 'message=Declined'}`;
 };
 const back = (env, path, { clock = at(NOW), data } = {}) => call('GET', path, { env, clock, ...(data && { data }) });
 const location = r => r.res.headers.get('location');
@@ -64,7 +64,7 @@ test('pay twice within 150 s gives one WiPay session and one attempt; the hold i
   assert.equal(env.ORDERS.store.get(`order:${id}`).opts.expirationTtl, undefined);
   assert.equal(env.ORDERS.store.get(`day:2026-10-03:${id}`).opts.expirationTtl, undefined);
   assert.deepEqual(keysOf(env, 'awaiting:'), [`awaiting:2026-10-03:${id}`]);
-  assert.deepEqual(attempt(env, aid), { orderId: id, totalCents: 8437, currency: 'USD', url: a.json.url, wipayTransactionId: txnFor(aid), createdAt: new Date(NOW).toISOString(), state: 'open' });
+  assert.deepEqual(attempt(env, aid), { orderId: id, totalCents: 8437, currency: 'JMD', url: a.json.url, wipayTransactionId: txnFor(aid), createdAt: new Date(NOW).toISOString(), state: 'open' });
   const sent = up.wipay[0].body;
   assert.equal(sent.total, '84.37');
   assert.equal(sent.response_url, 'https://api.test/api/payments/wipay/return');
@@ -128,7 +128,7 @@ test('a successful return marks the order paid once, releases the hold key, keep
   assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   const o = order(env, id);
   assert.deepEqual([o.status, o.paymentStatus], ['PLACED', 'PAID']);
-  assert.deepEqual(o.payment, { provider: 'wipay', transactionId: txnFor(aid), paidAt: new Date(NOW).toISOString(), chargedTotal: '84.37', currency: 'USD' });
+  assert.deepEqual(o.payment, { provider: 'wipay', transactionId: txnFor(aid), paidAt: new Date(NOW).toISOString(), chargedTotal: '84.37', currency: 'JMD' });
   assert.equal(o.holdUntil, undefined);
   assert.equal(o.stockCommitted, true);
   assert.equal(o.events.at(-1).type, 'paid');
@@ -214,7 +214,7 @@ test('a bad hash, a sandbox ID on live, or another attempt\'s ID is failed, unpa
     const logs = captureLogs();
     let r;
     try { r = await back(env, path); } finally { logs.restore(); }
-    assert.equal(location(r), `/order?order=${id}&checkout=failed`);
+    assert.equal(location(r), `/order?order=${id}&checkout=error`);
     assert.equal(order(env, id).paymentStatus, 'UNPAID');
     assert.equal(keysOf(env, 'wipay-txn:').length, 0);
     assert.ok(logs.lines.some(l => l.event === 'payment.hash_mismatch'));
@@ -236,7 +236,7 @@ test('a failed return marks the attempt failed; the next pay makes a new attempt
   assert.notEqual(order(env, id).attemptId, aid);
 });
 
-test('garbage returns are 303 failed, change nothing and never 500', async () => {
+test('garbage returns are 303 failed or error, change nothing and never 500', async () => {
   const { up, env, id } = await setup();
   await pay(env, id);
   const aid = lastAttemptId(up);
@@ -252,7 +252,7 @@ test('garbage returns are 303 failed, change nothing and never 500', async () =>
   ]) {
     const r = await back(env, path);
     assert.equal(r.status, 303, path);
-    assert.match(location(r), /checkout=failed$/, path);
+    assert.match(location(r), /checkout=(failed|error)$/, path);
   }
   assert.equal(state(), before);
 });

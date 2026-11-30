@@ -40,7 +40,7 @@ export function financesHtml(d, { from = '', to = '', table = false } = {}) {
   ${tile('Cost of goods', minus(d.cogsCents), d.costMissing ? `cost missing on ${plural(d.costMissing, 'item')}` : '')}
   <div class="tile fin__profit"><small>Profit</small><b>${dollars(d.profitCents)}</b><small>${margin} of net revenue</small></div>
 </div>
-<section class="card"><h3 class="card__title">By month <small>revenue, USD</small></h3>
+<section class="card"><h3 class="card__title">By month <small>revenue, JMD</small></h3>
   <div class="stx__tip" aria-live="polite" role="status"></div>
   <div class="stx__chart"${table ? ' hidden' : ''}>${barChart(points(d.months), { title: 'Revenue per month' })}</div>
   <div class="stx__table"${table ? '' : ' hidden'}><table><thead><tr><th>Month</th><th>Revenue</th><th>GCT owed</th><th>Profit</th></tr></thead><tbody>${rows}</tbody></table></div>

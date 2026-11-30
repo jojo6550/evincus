@@ -40,7 +40,7 @@ function fulfilment(r) {
 export function receiptEmail(r, site) {
   const first = r.customer?.firstName;
   const where = fulfilment(r);
-  const total = `${money(r.totalCents)} USD`;
+  const total = `${money(r.totalCents)} JMD`;
   const body = [
     block(`${chip(r.payment ? '&#10003; Paid' : 'Order placed')}
       <div style="padding-top:16px;font-family:${DISPLAY};font-size:26px;line-height:1.05;text-transform:uppercase;color:${C.bone}">${first ? `Thanks, ${esc(first)}.` : 'Thanks for your order.'}</div>

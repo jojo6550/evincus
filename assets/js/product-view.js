@@ -1,5 +1,5 @@
 // Product view: a native <dialog> opened from the grid, a /products/<id> URL or an old #p-<id> link.
-import { imagesFor } from '../../data/catalog.js';
+import { imagesFor, PICK_SEP } from '../../data/catalog.js';
 import { findProduct, eraName, isLive, site } from './store.js';
 import * as cart from './cart.js';
 import { openBag } from './bag.js';
@@ -11,15 +11,17 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 let dialog, body;
 let p = null;
-let color = '';
-let size = '';
+// One { part, color, size } per piece: the product itself, or each piece of a set.
+let picks = [];
 const HOME_TITLE = 'Evincus Streetwear | Heavyweight Tees, Hoodies & Track Sets';
 
-function buttonState(p, color, size) {
+const taken = (k, s) => picks[k].part.soldOutVariants.includes(`${picks[k].color}|${s}`);
+
+function buttonState() {
   if (!isLive()) return { text: 'Checking availability', disabled: true };
   if (!p.buyable) return { text: p.soldOut ? 'Sold out' : 'No longer sold', disabled: true };
-  if (!size) return { text: 'Select a size', disabled: true };
-  if (p.soldOutVariants.includes(`${color}|${size}`)) return { text: 'Sold out in this size', disabled: true };
+  if (picks.some(x => !x.size)) return { text: picks.length > 1 ? 'Select every size' : 'Select a size', disabled: true };
+  if (picks.some((x, k) => taken(k, x.size))) return { text: 'Sold out in this size', disabled: true };
   return { text: `Add to cart, ${productPrice(p, 'priceCents')}`, disabled: false };
 }
 
@@ -28,8 +30,11 @@ function dot(c) {
   return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="${esc(c.hex)}"/>${ring}</svg>`;
 }
 
+// A set shows each piece in its chosen colour.
+const galleryImages = () => (p.parts ? picks.flatMap(x => imagesFor(x.part, x.color) ?? []) : imagesFor(p, picks[0].color) ?? []);
+
 function galleryHtml() {
-  const imgs = imagesFor(p, color) ?? [];
+  const imgs = galleryImages();
   const thumbs = imgs.length > 1 ? `
     <div class="pdp__thumbs">
       ${imgs.map((src, i) => `
@@ -40,12 +45,36 @@ function galleryHtml() {
   return `
     <div class="pdp__main">
       <i class="crop tl"></i><i class="crop br"></i>
-      ${imgs[0] ? `<img id="pdpMain" ${imageAttrs(imgs[0], '(max-width: 760px) 92vw, 50vw')} alt="${esc(`${p.name} in ${color}`)}">` : ''}
+      ${imgs[0] ? `<img id="pdpMain" ${imageAttrs(imgs[0], '(max-width: 760px) 92vw, 50vw')} alt="${esc(`${p.name} in ${picks.map(x => x.color).join(' and ')}`)}">` : ''}
     </div>
     ${thumbs}`;
 }
 
-function sizeTaken(s) { return p.soldOutVariants.includes(`${color}|${s}`); }
+// Colour and size for piece `k`; a set titles each with the piece's name.
+const optionsHtml = (x, k) => `
+      ${p.parts ? `<h3 class="pdp__piece mono">${esc(x.part.name)}</h3>` : ''}
+      <fieldset class="pdp__opt">
+        <legend class="mono">Colour <span class="pdp__chosen" data-color="${k}">${esc(x.color)}</span></legend>
+        <div class="swatches">
+          ${x.part.colors.map(c => `
+            <label class="swatch" title="${esc(c.name)}">
+              <input type="radio" name="pdp-color-${k}" value="${esc(c.name)}"${c.name === x.color ? ' checked' : ''}>
+              ${dot(c)}
+              <span class="sr-only">${esc(c.name)}</span>
+            </label>`).join('')}
+        </div>
+      </fieldset>
+
+      <fieldset class="pdp__opt">
+        <legend class="mono">Size <span class="pdp__chosen" data-size="${k}">${esc(x.size)}</span></legend>
+        <div class="sizes">
+          ${x.part.sizes.map(s => `
+            <label class="size" data-piece="${k}">
+              <input type="radio" name="pdp-size-${k}" value="${esc(s)}"${s === x.size ? ' checked' : ''}>
+              <span>${esc(s)}</span>
+            </label>`).join('')}
+        </div>
+      </fieldset>`;
 
 function render() {
   const careNote = site().careNote;
@@ -54,31 +83,10 @@ function render() {
     <div class="pdp__info">
       <a class="mono u-hazard pdp__era" href="#era-${esc(p.era)}">${esc(eraName(p.era))} collection</a>
       <h2 id="pdpName">${esc(p.name)}</h2>
-      <p class="pdp__price"><span>${priceHtml(p)}</span>${currentCurrency() === 'USD' ? ' <span class="mono u-smoke">USD</span>' : ''}</p>
+      <p class="pdp__price"><span>${priceHtml(p)}</span>${currentCurrency() === 'JMD' ? ' <span class="mono u-smoke">JMD</span>' : ''}</p>
       ${p.sale ? `<p class="pdp__sale mono">−${p.sale.percent}% off until ${esc(new Date(p.sale.endsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</p>` : ''}
 
-      <fieldset class="pdp__opt">
-        <legend class="mono">Colour <span class="pdp__chosen" id="pdpColor">${esc(color)}</span></legend>
-        <div class="swatches">
-          ${p.colors.map(c => `
-            <label class="swatch" title="${esc(c.name)}">
-              <input type="radio" name="pdp-color" value="${esc(c.name)}"${c.name === color ? ' checked' : ''}>
-              ${dot(c)}
-              <span class="sr-only">${esc(c.name)}</span>
-            </label>`).join('')}
-        </div>
-      </fieldset>
-
-      <fieldset class="pdp__opt">
-        <legend class="mono">Size <span class="pdp__chosen" id="pdpSize">${esc(size)}</span></legend>
-        <div class="sizes">
-          ${p.sizes.map(s => `
-            <label class="size">
-              <input type="radio" name="pdp-size" value="${esc(s)}"${s === size ? ' checked' : ''}>
-              <span>${esc(s)}</span>
-            </label>`).join('')}
-        </div>
-      </fieldset>
+${picks.map(optionsHtml).join('')}
 
       <button type="button" class="btn btn--solid pdp__add" id="pdpAdd"></button>
 
@@ -92,24 +100,25 @@ function render() {
 
 // Updates the parts that depend on the choices without re-rendering (keeps keyboard focus in place).
 function sync() {
-  const state = buttonState(p, color, size);
+  const state = buttonState();
   const add = body.querySelector('#pdpAdd');
   add.textContent = state.text;
   add.disabled = state.disabled;
-  body.querySelector('#pdpColor').textContent = color;
-  body.querySelector('#pdpSize').textContent = size;
-  body.querySelectorAll('.size').forEach(l => l.classList.toggle('is-out', sizeTaken(l.querySelector('input').value)));
+  picks.forEach((x, k) => {
+    body.querySelector(`[data-color="${k}"]`).textContent = x.color;
+    body.querySelector(`[data-size="${k}"]`).textContent = x.size;
+  });
+  body.querySelectorAll('.size').forEach(l => l.classList.toggle('is-out', taken(Number(l.dataset.piece), l.querySelector('input').value)));
 }
 
 function onChange(e) {
-  if (e.target.name === 'pdp-color') {
-    const before = imagesFor(p, color);
-    color = e.target.value;
-    if (p.colors.find(c => c.name === color)?.images && imagesFor(p, color) !== before) {
-      body.querySelector('#pdpGallery').innerHTML = galleryHtml();
-    }
-  }
-  if (e.target.name === 'pdp-size') size = e.target.value;
+  const [, kind, k] = /^pdp-(color|size)-(\d+)$/.exec(e.target.name) ?? [];
+  if (!kind) return;
+  if (kind === 'color') {
+    const before = galleryImages().join();
+    picks[k].color = e.target.value;
+    if (galleryImages().join() !== before) body.querySelector('#pdpGallery').innerHTML = galleryHtml();
+  } else picks[k].size = e.target.value;
   sync();
 }
 
@@ -130,8 +139,8 @@ function onClick(e) {
     thumb.setAttribute('aria-current', 'true');
     return;
   }
-  if (e.target.closest('#pdpAdd') && !buttonState(p, color, size).disabled) {
-    cart.add(p.id, color, size);
+  if (e.target.closest('#pdpAdd') && !buttonState().disabled) {
+    cart.add(p.id, picks.map(x => x.color).join(PICK_SEP), picks.map(x => x.size).join(PICK_SEP));
     dialog.close();
     openBag();
   }
@@ -144,8 +153,7 @@ export function openProduct(id) {
     return;
   }
   p = found;
-  color = p.colors[0].name;
-  size = p.sizes.length === 1 ? p.sizes[0] : '';
+  picks = (p.parts ?? [p]).map(part => ({ part, color: part.colors[0].name, size: part.sizes.length === 1 ? part.sizes[0] : '' }));
   render();
   history.replaceState(null, '', `/products/${p.id}`);
   document.title = `${p.name} | Evincus Streetwear`;

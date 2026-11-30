@@ -15,7 +15,7 @@ export const products = [
     id: "99-tee",
     name: "99 Tee",
     category: "tees",
-    priceCents: 3499,
+    priceCents: 600000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -37,7 +37,7 @@ export const products = [
     id: "flaming-eye-tee",
     name: "Flaming Eye Tee",
     category: "tees",
-    priceCents: 3099,
+    priceCents: 550000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -59,7 +59,7 @@ export const products = [
     id: "worldwide-tee",
     name: "Worldwide Tee",
     category: "tees",
-    priceCents: 3099,
+    priceCents: 550000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [

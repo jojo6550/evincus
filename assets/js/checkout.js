@@ -10,6 +10,8 @@ const PENDING_KEY = 'evincus_pending_checkout'; // order.html (order-page.js) re
 const ADDRESS = ['line1', 'line2', 'city', 'region', 'postalCode', 'country'];
 let pending;
 try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null'); } catch { pending = null; }
+// A cart line's identity and quantity, so a saved checkout can be matched against the cart as it is now.
+const itemsKey = items => items.map(({ id, color, size, qty }) => `${id}|${color}|${size}|${qty}`).sort().join('\n');
 function remember(value) {
   pending = value;
   try { if (value) sessionStorage.setItem(PENDING_KEY, JSON.stringify(value)); else sessionStorage.removeItem(PENDING_KEY); } catch { /* tab memory remains available */ }
@@ -35,8 +37,11 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
     return;
   }
   if (!container.isConnected) return;
+  // A saved checkout pays its own items at its own total: once the cart or its prices changed, it is a new checkout.
+  // Kept when its payment is unconfirmed, so the warning not to pay twice survives.
+  if (pending && !pending.unconfirmed && (itemsKey(pending.items) !== itemsKey(cart.rawItems()) || pending.expectedTotalCents !== q.totalCents)) remember(null);
   const total = pending?.expectedTotalCents ?? q.totalCents;
-  const payLabel = `Pay ${money(total)} USD`;
+  const payLabel = () => `Pay ${money(pending?.expectedTotalCents ?? q.totalCents)} JMD`;
   const input = (name, label, autocomplete, { type = 'text', max = 100, required = true } = {}) =>
     `<label>${label}<input name="${name}" type="${type}" autocomplete="${autocomplete}" maxlength="${max}"${required ? ' required' : ''}></label>`;
   container.innerHTML = `<form class="checkout-form">
@@ -63,15 +68,17 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
       <ul class="sum__items">${q.lines.map(l => `<li class="sum__row"><span>${esc(l.name)} × ${l.qty}<small>${esc(l.color)}, size ${esc(l.size)}</small></span><span>${formatPrice(l.totalCents)}</span></li>`).join('')}</ul>
       ${breakdown(q)}
     </div>
-    <p class="bag__note">You'll be charged ${money(total)} USD${currentCurrency() === 'USD' ? '' : ` (${formatPrice(total)})`}. Other currencies are estimates; your bank sets the final rate.</p>
+    <p class="bag__note">You'll be charged ${money(total)} JMD${currentCurrency() === 'JMD' ? '' : ` (${formatPrice(total)})`}. Other currencies are estimates; your bank sets the final rate.</p>
     <p class="pay-error" role="alert" hidden></p>
-    <button type="submit" class="btn btn--solid bag__go pay-btn">${CARD_ICON}<span data-label>${payLabel}</span></button>
+    <button type="submit" class="btn btn--solid bag__go pay-btn">${CARD_ICON}<span data-label>${payLabel()}</span></button>
+    <button type="button" class="text-btn mono" data-act="restart" hidden>Start over with new details</button>
     <button type="button" class="text-btn mono" data-act="back">← Back to cart</button>
   </form>`;
   const form = container.querySelector('form');
   const error = form.querySelector('.pay-error');
   const submit = form.querySelector('[type=submit]');
   const label = submit.querySelector('[data-label]');
+  const restart = form.querySelector('[data-act="restart"]');
   const controls = [...form.querySelectorAll('input, select, textarea')];
   const shipping = () => form.elements.fulfillment.value === 'shipping';
   // Hidden fields are disabled too, so the browser neither validates nor submits them.
@@ -89,14 +96,25 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
     label.textContent = 'Pay again';
     error.textContent = message;
     error.hidden = false;
+    restart.hidden = false;
   };
+  // Drops the saved checkout: the next submit is a new order, with whatever the form says then.
+  const unlock = () => {
+    remember(null);
+    controls.forEach(el => { el.disabled = false; });
+    sync();
+    label.textContent = payLabel();
+    restart.hidden = true;
+  };
+  restart.addEventListener('click', () => { unlock(); error.hidden = true; form.elements.firstName.focus(); });
   if (pending) {
     const f = pending.fulfillment;
     const values = { ...pending.customer, fulfillment: f.type, locationId: f.locationId, ...f.address, notes: pending.notes };
     for (const [key, value] of Object.entries(values)) if (form.elements[key]) form.elements[key].value = value ?? '';
   }
   sync();
-  if (pending) lockPending(pending.orderId ? "Your payment didn't go through. Pay again for the same order." : 'Your last order could not be confirmed. Pay again to recover the same order reference.');
+  if (pending) lockPending(pending.unconfirmed ? "We couldn't confirm your last payment. Check your email and bank statement before paying again, or contact us."
+    : pending.orderId ? "Your payment didn't go through. Pay again for the same order." : 'Your last order could not be confirmed. Pay again to recover the same order reference.');
   form.addEventListener('change', sync);
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -114,6 +132,7 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
     }
     controls.forEach(el => { el.disabled = true; });
     submit.disabled = true;
+    restart.hidden = true;
     label.textContent = 'Starting payment…';
     submit.classList.add('is-busy');
     error.hidden = true;
@@ -130,12 +149,8 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
     } catch (err) {
       // Before an order exists, a refused form can be fixed and resent as a new one. After, it stays this order.
       // hold-expired: that order can't be paid any more, so the next submit starts a new one (stock checked again).
-      if (err.code === 'hold-expired' || (!placed && err.status >= 400 && err.status < 500 && !['rate-limited', 'checkout-conflict'].includes(err.code))) {
-        remember(null);
-        controls.forEach(el => { el.disabled = false; });
-        sync();
-        label.textContent = payLabel;
-      } else lockPending(err.message);
+      if (err.code === 'hold-expired' || (!placed && err.status >= 400 && err.status < 500 && !['rate-limited', 'checkout-conflict'].includes(err.code))) unlock();
+      else lockPending(err.message);
       submit.classList.remove('is-busy');
       error.textContent = `${err.message}${err.reqId ? ` Reference: ${err.reqId}` : ''}`;
       error.hidden = false;

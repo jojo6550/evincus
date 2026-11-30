@@ -15,7 +15,7 @@ export const products = [
     id: "catastrophe-zip-hoodie",
     name: "Catastrophe Zip Hoodie",
     category: "outerwear",
-    priceCents: 4599,
+    priceCents: 1000000,
     fabric: "Unisex, 51% polyester / 49% cotton fleece, 360 g/m² (10.6 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -37,7 +37,7 @@ export const products = [
     id: "catastrophe-sweatpants",
     name: "Catastrophe Sweatpants",
     category: "bottoms",
-    priceCents: 4500,
+    priceCents: 1000000,
     fabric: "Unisex, 51% polyester / 49% cotton fleece, 360 g/m² (10.6 oz/yd²), straight leg with drawstring",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -59,7 +59,7 @@ export const products = [
     id: "disaster-zone-tee",
     name: "Disaster Zone Tee",
     category: "tees",
-    priceCents: 3499,
+    priceCents: 600000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -90,7 +90,7 @@ export const products = [
     id: "made-for-chaos-tee",
     name: "Made for Chaos Distressed Tee",
     category: "tees",
-    priceCents: 3899,
+    priceCents: 650000,
     fabric: "Oversized cropped boxy fit, 100% cotton, 300 g/m² (8.8 oz/yd²), distressed finish",
     sizes: ["S", "M", "L", "XL"],
     colors: [

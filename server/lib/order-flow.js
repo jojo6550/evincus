@@ -1,5 +1,6 @@
 // Pure order rules: no I/O, no clock. Callers persist record + movements atomically.
 import { HttpError } from './http.js';
+import { linePieces } from '../../data/catalog.js';
 import { pickLines as pick, plan, remaining, refundedQty } from '../../data/refunds.js';
 
 export const FULFILMENT = ['UNFULFILLED', 'READY', 'FULFILLED', 'CANCELLED'];
@@ -26,8 +27,8 @@ export function applyAction(record, action, { by = null, now } = {}) {
   const event = { at: now.toISOString(), type: action?.type, by: by ?? null };
   const stock = rec.stockCommitted === true;
   let movements = [];
-  const move = (line, onHand, committed, reason) => {
-    if (stock && (onHand || committed)) movements.push({ key: line.key, onHand, committed, reason });
+  const move = (line, onHand, committed, reason) => { // per unit of `line`: a set moves each piece
+    if (stock && (onHand || committed)) for (const pc of linePieces(line)) movements.push({ key: pc.key, onHand, committed, reason });
   };
 
   switch (action?.type) {

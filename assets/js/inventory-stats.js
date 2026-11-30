@@ -40,7 +40,7 @@ export function statsHtml(d, { list = 'product', table = false, vs = 'prev perio
   ${tile('Units sold', t.units, delta(t.units, p.units), vs)}
   ${tile('Avg order', dollars(t.average), delta(t.average, p.average), vs)}
 </div>
-<section class="card"><h3 class="card__title">Sales per day <small>USD, order value</small></h3>
+<section class="card"><h3 class="card__title">Sales per day <small>JMD, order value</small></h3>
   <div class="stx__tip" aria-live="polite" role="status"></div>
   <div class="stx__chart"${table ? ' hidden' : ''}>${barChart(d.perDay)}</div>
   <div class="stx__table"${table ? '' : ' hidden'}><table><thead><tr><th>Period</th><th>Sales</th><th>Orders</th></tr></thead><tbody>${rows}</tbody></table></div>

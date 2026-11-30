@@ -27,6 +27,6 @@ test('quote returns the breakdown and its sum', () => {
 test('bag breakdown shows four rows with rates from the quote', async () => {
   const { breakdownHtml } = await import('../assets/js/bag.js');
   const html = breakdownHtml({ subtotalCents: 6998, ...charges(6998), tax: TAX, fee: PROCESSING_FEE });
-  for (const text of ['Subtotal', 'GCT (15%)', 'Processing fee (4.83%, non-refundable)', '$84.37', 'USD']) assert.ok(html.includes(text), text);
+  for (const text of ['Subtotal', 'GCT (15%)', 'Processing fee (4.83%, non-refundable)', '$84.37', 'JMD']) assert.ok(html.includes(text), text);
   assert.ok(breakdownHtml({ subtotalCents: 0, ...charges(0), tax: { label: 'GCT', bps: 1550 }, fee: PROCESSING_FEE }).includes('GCT (15.5%)'));
 });

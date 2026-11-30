@@ -32,7 +32,7 @@
 .era-card:hover .era-card__img img { transform: scale(1.03); }
 .era-card--soon .era-card__img img { filter: grayscale(.6) contrast(1.1); }
 .era-card__copy { display: grid; align-content: center; gap: 10px; padding: 18px; min-width: 0; }
-.era-card h2 { margin: 0; font-weight: 900; font-variation-settings: "wdth" 125; text-transform: uppercase; font-size: clamp(28px, 9vw, 48px); line-height: .95; overflow-wrap: anywhere; }
+.era-card h2 { margin: 0; font-weight: 900; font-variation-settings: "wdth" 125; text-transform: uppercase; font-size: clamp(22px, 7.2vw, 48px); line-height: .95; overflow-wrap: anywhere; }
 .era-card p { margin: 0; color: var(--smoke); }
 .era-card .era-card__tag { color: var(--bone); font-family: var(--marker); font-size: 18px; }
 .era-card__status { justify-self: start; border: 1px solid var(--smoke); padding: 3px 8px; color: var(--smoke); }

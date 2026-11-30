@@ -1,8 +1,9 @@
 // Stock held for an unpaid order: released when the hold expires, re-held when a payment arrives after that, and
 // unpaid orders that never reached WiPay swept after a week. Every move is one commit checking the order and each
 // stock document it touches, so a hold is released at most once and never after a cancel or a payment.
-import { orderKey, orderPuts, holdKey, findOrder, changeOrder, bumpOrders, UNPAID_TTL } from './orders.js';
+import { orderKey, orderPuts, holdKey, findOrder, changeOrder, bumpOrders, UNPAID_TTL, UNRETURNED_MS } from './orders.js';
 import { stockKey, stockDoc, adjKey } from './stock.js';
+import { linePieces } from '../../data/catalog.js';
 import { walkDays } from './retention.js';
 import { alert } from './alerts.js';
 
@@ -11,20 +12,23 @@ const pause = () => new Promise(r => setTimeout(r, 5 + Math.random() * 20));
 const quiet = { error() {} };
 const variantOf = l => `${l.color}|${l.size}`;
 const idOfHold = name => name.slice('hold:'.length + 14); // hold:<13-digit ms>:<id>
+// Orders whose hold was extended because their WiPay attempt never came back; the cron tells the owner, then deletes it.
+const unreturnedKey = orderId => `unreturned:${orderId}`;
 
-async function stockEntries(env, lines) {
-  const ids = [...new Set(lines.map(l => l.id))];
+async function stockEntries(env, pieces) {
+  const ids = [...new Set(pieces.map(l => l.id))];
   return new Map(await Promise.all(ids.map(async pid => [pid, await env.ORDERS.getEntry(stockKey(pid))])));
 }
 
 // One commit: the order (version-checked) and its stock documents, each line's committed moved by `sign * qty`.
 // `fits(line, doc)` may refuse a line (re-hold with no units left). -> true committed, false lost a race, null refused.
 async function moveStock(env, { cur, version, record, sign, reason, now, opId, fits = () => true, deletes = [] }) {
-  const entries = await stockEntries(env, cur.lines);
+  const pieces = cur.lines.flatMap(linePieces); // a set line moves each piece
+  const entries = await stockEntries(env, pieces);
   const docs = new Map([...entries].map(([pid, e]) => [pid, JSON.parse(e.value ?? '{}')]));
   const at = now.toISOString();
   const adjs = [];
-  for (const [i, l] of cur.lines.entries()) {
+  for (const [i, l] of pieces.entries()) {
     const doc = docs.get(l.id), variant = variantOf(l);
     if (!Object.hasOwn(doc, variant)) continue; // renamed or removed since the order: nothing to move
     if (!fits(l, doc[variant])) return null;
@@ -41,7 +45,9 @@ async function moveStock(env, { cur, version, record, sign, reason, now, opId, f
   return ok;
 }
 
-// -> 'released' | 'paid' | 'gone' | 'not-expired' | 'cancelled'. `key` is the hold: key being worked, deleted when stale.
+// -> 'released' | 'extended' | 'paid' | 'gone' | 'not-expired' | 'cancelled'. `key` is the hold: key being worked, deleted when stale.
+// A hold whose latest WiPay attempt is still open (the customer never came back, paid or declined) is extended once to
+// UNRETURNED_MS after that attempt: WiPay has no webhook here, so the card may have been charged.
 export async function releaseHold(env, orderId, { now, key } = {}) {
   for (let round = 0; round < ROUNDS; round++) {
     if (round) await pause();
@@ -53,6 +59,18 @@ export async function releaseHold(env, orderId, { now, key } = {}) {
     if (cur.fulfilmentStatus === 'CANCELLED') return stale('cancelled');
     if (cur.stockCommitted !== true || !cur.holdUntil) return stale('not-expired');
     if (Date.parse(cur.holdUntil) > +now) return 'not-expired';
+    const attempt = !cur.unreturned && cur.attemptId && await env.ORDERS.get(`payment-attempt:${cur.attemptId}`, 'json');
+    const until = attempt?.state === 'open' ? Date.parse(attempt.createdAt) + UNRETURNED_MS : 0;
+    if (until > +now) {
+      const record = { ...cur, holdUntil: new Date(until).toISOString(), unreturned: true, events: [...(cur.events ?? []), { at: now.toISOString(), type: 'hold-extended', by: null }] };
+      const ok = await env.ORDERS.commit({
+        checks: [{ key: orderKey(orderId), version }],
+        puts: [...orderPuts(record), { key: holdKey(until, orderId), value: '' }, { key: unreturnedKey(orderId), value: '', opts: { expirationTtl: UNPAID_TTL } }],
+        deletes: [holdKey(Date.parse(cur.holdUntil), orderId), ...(key ? [key] : [])],
+      });
+      if (ok) { bumpOrders(); return 'extended'; }
+      continue;
+    }
     const { holdUntil, ...rest } = cur;
     const record = { ...rest, stockCommitted: false, events: [...(cur.events ?? []), { at: now.toISOString(), type: 'hold-released', by: null }] };
     const deletes = [holdKey(Date.parse(holdUntil), orderId), ...(key ? [key] : [])];
@@ -70,6 +88,27 @@ export async function releaseExpiredHolds(env, now, { deadline = Infinity, limit
     if (Date.now() >= deadline) break;
     try { if ((await releaseHold(env, idOfHold(name), { now, key: name })) === 'released') n++; }
     catch (err) { log.error('hold.release_failed', { orderId: idOfHold(name), message: String(err?.message ?? err) }); }
+  }
+  return n;
+}
+
+// Cron: tells the owner, once per order, about each order whose hold was extended because its WiPay attempt never came
+// back. The marker goes only after the email went out (or the order got paid), so a failed send is retried. -> alerts sent.
+export async function alertUnreturned(c) {
+  let n = 0;
+  for (const { name } of (await c.env.ORDERS.list({ prefix: 'unreturned:', limit: 50 })).keys) {
+    if (Date.now() >= (c.deadline ?? Infinity)) break;
+    const id = name.slice('unreturned:'.length);
+    const o = await findOrder(c.env, id);
+    if (o && o.paymentStatus !== 'PAID' && o.fulfilmentStatus !== 'CANCELLED') {
+      const sent = await alert(c, `payment.unreturned:${id}`, {
+        subject: `Order ${id} reached WiPay and never came back`,
+        rows: [['Order', id], ['Stock held until', o.holdUntil ?? ''], ['Action', 'Check the WiPay dashboard for this order. If it was paid, contact the customer; if not, do nothing: the stock frees itself.']],
+      });
+      if (!sent) continue;
+      n++;
+    }
+    await c.env.ORDERS.delete(name);
   }
   return n;
 }

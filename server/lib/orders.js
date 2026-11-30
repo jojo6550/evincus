@@ -10,6 +10,8 @@ import { unseal } from './crypto.js';
 export const ORDER_TTL = 63072000; // 2 years
 export const UNPAID_TTL = 604800; // 7 days: a submission whose order never reached WiPay
 export const HOLD_MS = 900000; // stock is held 15 minutes for payment
+// An order that reached WiPay and never came back (neither paid nor declined) may be paid: held this long from the attempt.
+export const UNRETURNED_MS = 7200000;
 export const orderKey = id => `order:${id}`;
 export const retryKey = id => `email-retry:${id}`;
 // One per refund, on the Jamaica day it was recorded, for Finances. The event time and the action's opId make it
