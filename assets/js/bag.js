@@ -49,14 +49,14 @@ function lineHtml(l) {
 
 const row = (label, value, cls = '') => `<div class="sum__row${cls}"><span>${label}</span><span>${value}</span></div>`;
 const pct = bps => `${bps / 100}%`;
-// Rates come from the quote, so a rate change in data/fees.js needs no client edit. The total is always the USD
+// Rates come from the quote, so a rate change in data/fees.js needs no client edit. The total is always the JMD
 // amount WiPay charges; other rows follow the chosen currency.
 export const breakdownHtml = q => `
     ${row('Subtotal', formatPrice(q.subtotalCents))}
     ${row(`${esc(q.tax.label)} (${pct(q.tax.bps)})`, formatPrice(q.taxCents))}
     ${row(`${esc(q.fee.label)} (${pct(q.fee.bps)}, non-refundable)`, formatPrice(q.feeCents))}
-    ${row('Total', `${money(q.totalCents)} <small class="mono">USD</small>`, ' sum__total')}
-    ${currentCurrency() === 'USD' ? '' : `<p class="sum__est mono">${formatPrice(q.totalCents)}. Your bank sets the final rate.</p>`}`;
+    ${row('Total', `${money(q.totalCents)} <small class="mono">JMD</small>`, ' sum__total')}
+    ${currentCurrency() === 'JMD' ? '' : `<p class="sum__est mono">${formatPrice(q.totalCents)}. Your bank sets the final rate.</p>`}`;
 const checkout = enabled => `<button type="button" class="btn btn--solid bag__go" data-act="checkout"${enabled ? '' : ' disabled'}>Check out</button>`;
 
 function footHtml(s) {

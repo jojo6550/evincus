@@ -52,7 +52,7 @@ export async function dailyOrderSummary(c) {
         for (let offset = 0; offset < Math.max(records.length, 1); offset += chunkSize) {
           if (c.deadline && Date.now() >= c.deadline - 1000) throw new Error('Daily summary preparation time budget reached; resume next run');
           const chunk = records.slice(offset, offset + chunkSize);
-          const html = layout(`Orders for ${day}`, `<p>${records.length} paid orders. Collected: ${money(sum(records, 'totalCents'))} USD, including GCT ${money(sum(records, 'taxCents'))} and processing fees ${money(sum(records, 'feeCents'))}.</p>${chunk.length ? chunk.map(r => `<h2>${esc(r.id)}</h2>${table(recordRows(r))}`).join('') : '<p>No paid orders today.</p>'}${parts.length ? '' : unpaidHtml}`);
+          const html = layout(`Orders for ${day}`, `<p>${records.length} paid orders. Collected: ${money(sum(records, 'totalCents'))} JMD, including GCT ${money(sum(records, 'taxCents'))} and processing fees ${money(sum(records, 'feeCents'))}.</p>${chunk.length ? chunk.map(r => `<h2>${esc(r.id)}</h2>${table(recordRows(r))}`).join('') : '<p>No paid orders today.</p>'}${parts.length ? '' : unpaidHtml}`);
           parts.push({ sent: false, subject: `Evincus orders — ${day} (${records.length} orders) — part ${parts.length + 1}`, sealed: await seal(c.env, html) });
         }
         await c.env.ORDERS.put(key, JSON.stringify({ day, parts }), { expirationTtl: ORDER_TTL });

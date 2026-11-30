@@ -1,4 +1,4 @@
-import { MAX_QTY, lineKey, lineStatus, imagesFor } from '../../data/catalog.js';
+import { MAX_QTY, lineKey, lineStatus, imagesFor, setOf, setPieces, setPrice, linePieces } from '../../data/catalog.js';
 import { charges, TAX, PROCESSING_FEE } from '../../data/fees.js';
 
 export const MAX_LINES = 50;
@@ -24,6 +24,20 @@ export function parseItems(items) {
   });
 }
 
+// A bag line's product facts: a catalog product, or a set priced from its pieces (with `parts`, its picks).
+function item(data, { id, color, size }) {
+  const set = setOf(id);
+  if (!set) {
+    const p = data.products.find(x => x.id === id);
+    return { name: p.name, image: imagesFor(p, color)?.[0] ?? null, unitCents: p.priceCents,
+      available: p.continueSelling === true ? Infinity : p.available?.[`${color}|${size}`] ?? 0 };
+  }
+  const parts = setPieces(set, color, size);
+  const products = parts.map(pc => data.products.find(x => x.id === pc.id));
+  return { name: set.name, image: imagesFor(products[0], parts[0].color)?.[0] ?? null, unitCents: setPrice(set, products).priceCents, parts,
+    available: Math.min(...products.map((p, k) => (p.continueSelling === true ? Infinity : p.available?.[`${parts[k].color}|${parts[k].size}`] ?? 0))) };
+}
+
 // Prices a bag from the catalog. Client prices are never read.
 export function quote(data, now, items) {
   const lines = parseItems(items).map(i => {
@@ -32,16 +46,13 @@ export function quote(data, now, items) {
     const qty = Math.min(i.qty, MAX_QTY);
     const base = { key: i.key, id: i.id, color: i.color, size: i.size, qty, status };
     if (status === 'not-released' || status === 'unknown-item') return base;
-    const p = data.products.find(x => x.id === i.id);
-    const available = p.available?.[`${i.color}|${i.size}`] ?? 0;
-    if (COUNTED.has(status) && p.continueSelling !== true && qty > available) {
-      return { ...base, status: 'insufficient-stock', available, name: p.name, image: imagesFor(p, i.color)?.[0] ?? null, unitCents: p.priceCents, totalCents: p.priceCents * qty };
-    }
-    return { ...base, name: p.name, image: imagesFor(p, i.color)?.[0] ?? null, unitCents: p.priceCents, totalCents: p.priceCents * qty };
+    const { available, ...facts } = item(data, i);
+    const line = { ...base, ...facts, totalCents: facts.unitCents * qty };
+    return COUNTED.has(status) && qty > available ? { ...line, status: 'insufficient-stock', available } : line;
   });
   const counted = lines.filter(l => COUNTED.has(l.status));
   const subtotalCents = counted.reduce((n, l) => n + l.totalCents, 0);
-  const tooMany = new Set(lines.map(l => l.id)).size > MAX_PRODUCTS;
+  const tooMany = new Set(lines.flatMap(l => linePieces(l).map(pc => pc.id))).size > MAX_PRODUCTS; // one stock document each
   return {
     lines,
     subtotalCents,

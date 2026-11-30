@@ -1,6 +1,6 @@
 // Search and social metadata built from the catalog: robots.txt, sitemap.xml and the <head> of /products/<id>.
 // Canonical URLs always name the production site, so staging copies never compete with it in search.
-import { publicView, imagesFor } from '../../data/catalog.js';
+import { publicView, imagesFor, money } from '../../data/catalog.js';
 
 // The bare domain is the live host: Render answers www with a 301 to it.
 export const SITE = 'https://evincus.shop';
@@ -38,6 +38,7 @@ export function sitemapXml(data, now) {
 }
 
 export function productDescription(p, era) {
+  if (p.parts) return `${p.name} from the ${era.name} collection by ${BRAND}: ${list(p.parts.map(x => x.name))}, in your choice of colour and size each.`;
   const colors = p.colors.map(c => c.name);
   const sizes = p.sizes.length > 1 ? `Sizes ${p.sizes[0]} to ${p.sizes.at(-1)}` : `Size ${p.sizes[0]}`;
   return `${p.name} from the ${era.name} collection by ${BRAND}. ${p.fabric ? `${p.fabric}. ` : ''}In ${list(colors)}. ${sizes}.`;
@@ -66,7 +67,7 @@ function imageSize(media, src) {
 // Fills the product dialog's empty body, so the page's HTML names the product before any script runs. The
 // storefront script replaces it with the full view.
 export const productBody = (p, era) =>
-  `<div class="pdp__body" id="pdpBody"><h2 id="pdpName">${esc(p.name)}</h2><p>${esc(productDescription(p, era))}</p><p>US$${(p.priceCents / 100).toFixed(2)}</p></div>`;
+  `<div class="pdp__body" id="pdpBody"><h2 id="pdpName">${esc(p.name)}</h2><p>${esc(productDescription(p, era))}</p><p>${money(p.priceCents)} JMD</p></div>`;
 
 // Replaces index.html's default <!-- seo --> block. `p` comes from publicView with sales applied; `media` is the
 // catalog's media map, for the social image's size.
@@ -80,7 +81,7 @@ export function productHead(p, era, media) {
   const offer = soldOut => ({
     '@type': 'Offer',
     url,
-    priceCurrency: 'USD',
+    priceCurrency: 'JMD',
     price,
     ...(p.sale?.endsAt && { priceValidUntil: p.sale.endsAt.slice(0, 10) }),
     availability: availability(era, soldOut),
@@ -102,9 +103,23 @@ export function productHead(p, era, media) {
     ...(ogSize ? [`<meta property="og:image:width" content="${ogSize.width}">`, `<meta property="og:image:height" content="${ogSize.height}">`] : []),
     `<meta property="product:brand" content="${BRAND}">`,
     `<meta property="product:price:amount" content="${price}">`,
-    `<meta property="product:price:currency" content="USD">`,
+    `<meta property="product:price:currency" content="JMD">`,
     `<meta name="twitter:card" content="summary_large_image">`,
-    // A ProductGroup with one Product per colour and size, so each variant carries its own availability.
+    // A set is one Product (its pieces' stock decides it); anything else a ProductGroup with one Product per colour
+    // and size, so each variant carries its own availability.
+    p.parts ? ldJson({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      '@id': `${url}#product`,
+      name: p.name,
+      description,
+      sku: p.id,
+      url,
+      image: images,
+      category: p.category,
+      brand: { '@type': 'Brand', name: BRAND },
+      offers: offer(p.soldOut),
+    }) :
     ldJson({
       '@context': 'https://schema.org',
       '@type': 'ProductGroup',

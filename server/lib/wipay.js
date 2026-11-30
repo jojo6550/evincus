@@ -44,7 +44,7 @@ const e164 = phone => {
 export async function requestPayment(config, { attemptId, totalCents, customer, address, responseUrl, version }) {
   const phone = e164(customer.phone);
   const body = {
-    account_number: config.accountNumber, country_code: 'JM', currency: 'USD', environment: config.environment,
+    account_number: config.accountNumber, country_code: 'JM', currency: 'JMD', environment: config.environment,
     fee_structure: 'merchant_absorb', method: 'credit_card_co', order_id: attemptId, origin: 'evincus',
     response_url: responseUrl, total: formatTotal(totalCents), email: customer.email, fname: customer.firstName,
     lname: customer.lastName, ...(phone && { phone }), country: address?.country ?? 'JM', version,

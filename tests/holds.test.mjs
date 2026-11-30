@@ -71,7 +71,7 @@ async function startPay(env, id, now) {
   const aid = order(env, id).attemptId;
   const txn = `SB-12-1-${aid}-20261024120000`;
   const total = formatTotal(order(env, id).totalCents);
-  return `/api/payments/wipay/return?status=success&transaction_id=${txn}&order_id=${aid}&total=${total}&currency=USD&hash=${createHash('md5').update(txn + total + '123').digest('hex')}`;
+  return `/api/payments/wipay/return?status=success&transaction_id=${txn}&order_id=${aid}&total=${total}&currency=JMD&hash=${createHash('md5').update(txn + total + '123').digest('hex')}`;
 }
 const back = (env, url, now) => call('GET', url, { env, clock: () => now });
 const act = async (env, id, action, now) => {

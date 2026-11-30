@@ -1,4 +1,4 @@
-// USD exchange rates for showing estimated prices. Display only: every charge is in USD.
+// USD exchange rates for showing estimated prices. Display only: every charge is in JMD.
 // Source: ExchangeRate-API's open endpoint (no key, daily updates, attribution required on the page).
 export const FX_KEY = 'fx:latest';
 export const FX_MAX_AGE_MS = 43200000; // 12 hours

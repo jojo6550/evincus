@@ -112,7 +112,7 @@ function totalsHtml(pg) {
     ${row('Subtotal', money(o.subtotalCents))}
     ${o.taxCents != null ? row('GCT', money(o.taxCents)) : ''}
     ${o.feeCents != null ? row('Processing fee', money(o.feeCents)) : ''}
-    ${row(o.payment ? 'Total charged' : 'Total', `${money(o.totalCents)} USD`, 'tot__g')}
+    ${row(o.payment ? 'Total charged' : 'Total', `${money(o.totalCents)} JMD`, 'tot__g')}
     ${o.refundedCents ? row('Refunded', money(-o.refundedCents), 'tot__m') : ''}
     ${pg.owner && costed.length ? row(`Your cost of goods${missing ? ` (cost missing on ${plural(missing, 'line')})` : ''}`, money(-costed.reduce((s, l) => s + l.costCents * l.qty, 0)), 'tot__m') : ''}
   </div>`;
@@ -161,7 +161,7 @@ function refundHtml(pg, max) {
   return `<section class="card ord__panel" aria-labelledby="p-title"><h2 class="card__title" id="p-title">Record refund</h2>
     <p class="note">Refund it in the WiPay dashboard, then record it here. The processing fee is never refunded.</p>
     <ul class="rlines">${lines}</ul>
-    <div class="field"><label for="r-amount">Amount (USD) <small id="r-hint">${maxText(max)}</small></label>
+    <div class="field"><label for="r-amount">Amount (JMD) <small id="r-hint">${maxText(max)}</small></label>
       <input id="r-amount" name="ramount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(cents(r.amountCents))}"></div>
     <label class="toggle" for="r-restock"><span>Put the items back in stock?</span><input id="r-restock" name="rrestock" type="checkbox"${attr(r.restock, 'checked')}></label>
     <div class="field"><label for="r-reason">Reason</label><input id="r-reason" name="rreason" maxlength="500" value="${esc(r.reason)}"></div>

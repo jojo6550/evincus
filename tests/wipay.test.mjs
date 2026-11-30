@@ -55,7 +55,7 @@ test('requestPayment sends the documented fields and no address', async () => {
   assert.equal(req.host, 'jmsb.wipayfinancial.com');
   assert.equal(req.headers.get('Accept'), 'application/json');
   assert.deepEqual(req.body, {
-    account_number: 1234567890, country_code: 'JM', currency: 'USD', environment: 'sandbox', fee_structure: 'merchant_absorb',
+    account_number: 1234567890, country_code: 'JM', currency: 'JMD', environment: 'sandbox', fee_structure: 'merchant_absorb',
     method: 'credit_card_co', order_id: ATTEMPT, origin: 'evincus', response_url: 'https://api.test/api/payments/wipay/return',
     total: '84.37', email: 'ann@example.com', fname: 'Ann', lname: 'Lee', phone: '+15551234567', country: 'CA', version: 'abc1234',
   });

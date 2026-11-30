@@ -13,7 +13,7 @@ export async function payOrder(env, id, { clock = () => NOW } = {}) {
   const { totalCents } = JSON.parse(env.ORDERS.store.get(`payment-attempt:${aid}`).value);
   const txn = `SB-12-1-${aid}-20261024120000`;
   const hash = createHash('md5').update(txn + formatTotal(totalCents) + env.WIPAY_API_KEY).digest('hex');
-  const r = await call('GET', `/api/payments/wipay/return?status=success&transaction_id=${txn}&order_id=${aid}&total=${formatTotal(totalCents)}&currency=USD&hash=${hash}`, { env, clock });
+  const r = await call('GET', `/api/payments/wipay/return?status=success&transaction_id=${txn}&order_id=${aid}&total=${formatTotal(totalCents)}&currency=JMD&hash=${hash}`, { env, clock });
   if (!r.res.headers.get('location').endsWith('checkout=paid')) throw new Error(`payment did not go through for ${id}`);
   return txn;
 }

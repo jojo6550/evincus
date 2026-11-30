@@ -15,7 +15,7 @@ export const products = [
     id: "reflection-track-jacket",
     name: "Reflection Striped Track Jacket",
     category: "outerwear",
-    priceCents: 4999,
+    priceCents: 1000000,
     fabric: "Unisex, 64% cotton / 36% polyester, 365 g/m² (10.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
@@ -41,7 +41,7 @@ export const products = [
     id: "reflection-track-pants",
     name: "Reflection Striped Track Pants",
     category: "bottoms",
-    priceCents: 4099,
+    priceCents: 1000000,
     fabric: "Unisex, 64% cotton / 36% polyester, 365 g/m² (10.8 oz/yd²)",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [

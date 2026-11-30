@@ -213,7 +213,7 @@ test('/products/<id> serves the storefront with that product in the head, and 40
   assert.doesNotMatch(html, /<title>Home<\/title>/);
   assert.match(html, /shop$/);
   assert.match(html, /<meta property="og:image:width" content="960">/);
-  assert.match(html, /<div class="pdp__body" id="pdpBody"><h2 id="pdpName">Alpha &lt;Tee&gt;<\/h2><p>Alpha &lt;Tee&gt; from the Alpha collection[^<]*<\/p><p>US\$34\.99<\/p><\/div>/);
+  assert.match(html, /<div class="pdp__body" id="pdpBody"><h2 id="pdpName">Alpha &lt;Tee&gt;<\/h2><p>Alpha &lt;Tee&gt; from the Alpha collection[^<]*<\/p><p>\$34\.99 JMD<\/p><\/div>/);
   const ld = html => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)[1]);
   const group = ld(html);
   assert.equal(group['@type'], 'ProductGroup');
@@ -222,7 +222,7 @@ test('/products/<id> serves the storefront with that product in the head, and 40
   assert.deepEqual(group.hasVariant.map(v => [v.color, v.size]), [['Black, white print', 'S'], ['Black, white print', 'M'], ['White', 'S'], ['White', 'M']]);
   const [first] = group.hasVariant;
   assert.equal(first.offers.price, '34.99');
-  assert.equal(first.offers.priceCurrency, 'USD');
+  assert.equal(first.offers.priceCurrency, 'JMD');
   assert.equal(first.offers.availability, 'https://schema.org/InStock');
   assert.equal(first.offers.hasMerchantReturnPolicy.merchantReturnDays, 1);
   // Stock comes from KV, so the page agrees with the API: White / M and all of alpha-hood have none left.

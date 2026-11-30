@@ -7,6 +7,7 @@ import { sendOrderEmails, BACKOFF_MINUTES } from './delivery.js';
 import { alert } from './alerts.js';
 import { lateFollowUp } from './holds.js';
 import { HttpError } from './http.js';
+import { lineCost } from '../../data/catalog.js';
 
 export const attemptKey = id => `payment-attempt:${id}`;
 export const txnKey = id => `wipay-txn:${id}`;
@@ -44,7 +45,7 @@ export async function startPayment(c, orderId) {
     responseUrl: `${String(c.env.API_URL ?? '').replace(/\/+$/, '')}/api/payments/wipay/return`,
     version: String(c.env.COMMIT_SHA ?? '').slice(0, 16),
   });
-  const attempt = { orderId, totalCents: seen.totalCents, currency: 'USD', url, wipayTransactionId: transactionId ?? null, createdAt: c.now.toISOString(), state: 'open' };
+  const attempt = { orderId, totalCents: seen.totalCents, currency: 'JMD', url, wipayTransactionId: transactionId ?? null, createdAt: c.now.toISOString(), state: 'open' };
   let result = { url };
   await changeOrder(c.env, orderId, async cur => {
     if (cur.paymentStatus === 'PAID') { result = { paid: true }; return null; }
@@ -81,9 +82,9 @@ export async function confirmPayment(c, { attempt, attemptId, transactionId, rep
     const { holdUntil, ...rest } = cur;
     const paid = {
       ...rest, status: 'PLACED', paymentStatus: 'PAID',
-      payment: { provider: 'wipay', transactionId, paidAt, chargedTotal: reportedTotal || null, currency: currency || 'USD' },
+      payment: { provider: 'wipay', transactionId, paidAt, chargedTotal: reportedTotal || null, currency: currency || 'JMD' },
       // Cost of goods as it stands when the money lands; a product gone since keeps the placed cost.
-      lines: cur.lines.map(l => { const p = products.find(x => x.id === l.id); return p?.costCents != null ? { ...l, costCents: p.costCents } : l; }),
+      lines: cur.lines.map(l => { const costCents = lineCost(l, products); return costCents != null ? { ...l, costCents } : l; }),
       events: [...(cur.events ?? []), { at: paidAt, type: 'paid', by: null }],
       // The money is real even when the hold expired or the order was cancelled: accept it, then follow up.
       ...(cur.stockCommitted !== true && { holdLost: true }),
