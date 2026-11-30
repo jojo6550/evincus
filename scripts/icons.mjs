@@ -29,16 +29,53 @@ for (let i = 0; i < ink.data.length; i += 4) {
   shaded[i] = shaded[i + 1] = shaded[i + 2] = grey;
 }
 const light = await sharp(shaded, { raw: ink.info }).png().toBuffer();
-// Bone mark on an ink tile: tabs and home screens can be dark or light, and iOS fills transparency with black.
-const tile = async (size, pad) => {
-  const padding = Math.max(1, Math.round(size * pad));
-  const mark = await sharp(light).resize(size - padding * 2, size - padding * 2, { fit: 'contain', background: '#00000000' }).png().toBuffer();
-  return sharp({ create: { width: size, height: size, channels: 4, background: '#0d0c0f' } }).composite([{ input: mark }]).png().toBuffer();
+// Tab icons are tiny, so they zoom to a square around the white letters and let the smoke tips run off the edge.
+let lx = ink.info.width, ly = ink.info.height, rx = -1, ry = -1;
+for (let i = 0; i < shaded.length; i += 4) {
+  if (shaded[i + 3] <= 200 || shaded[i] <= 235) continue;
+  const x = (i / 4) % ink.info.width, y = Math.floor(i / 4 / ink.info.width);
+  lx = Math.min(lx, x); ly = Math.min(ly, y); rx = Math.max(rx, x); ry = Math.max(ry, y);
+}
+const side = Math.min(Math.max(rx - lx, ry - ly) + 1, ink.info.width, ink.info.height);
+const clamp = (start, limit) => Math.max(0, Math.min(start, limit - side));
+const letters = await sharp(light).extract({
+  left: clamp(Math.round((lx + rx + 1 - side) / 2), ink.info.width),
+  top: clamp(Math.round((ly + ry + 1 - side) / 2), ink.info.height),
+  width: side, height: side,
+}).png().toBuffer();
+// Thin ink edge under the mark, so the white letters still read on a light browser tab.
+const outline = async (mark, radius) => {
+  const { data, info } = await sharp(mark).raw().toBuffer({ resolveWithObject: true });
+  const edge = Buffer.alloc(data.length);
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      let alpha = 0;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (dx * dx + dy * dy > radius * radius || nx < 0 || ny < 0 || nx >= info.width || ny >= info.height) continue;
+          alpha = Math.max(alpha, data[(ny * info.width + nx) * 4 + 3]);
+        }
+      }
+      edge.set([0x0d, 0x0c, 0x0f, alpha], (y * info.width + x) * 4);
+    }
+  }
+  return sharp(edge, { raw: info }).composite([{ input: mark }]).png().toBuffer();
+};
+// Home-screen icons sit on an ink tile, since iOS fills transparency with black. Tab icons are transparent and outlined.
+const tile = async (size, pad, transparent = false) => {
+  const radius = Math.max(1, Math.round(size / 32));
+  const padding = transparent ? radius * 2 : Math.max(1, Math.round(size * pad));
+  let mark = await sharp(transparent ? letters : light).resize(size - padding * 2, size - padding * 2, { fit: 'contain', background: '#00000000' }).ensureAlpha().png().toBuffer();
+  // The letters reach the crop edge, so the outline gets its own margin.
+  if (transparent) mark = await outline(await sharp(mark).extend({ top: radius, bottom: radius, left: radius, right: radius, background: '#00000000' }).png().toBuffer(), radius);
+  const background = transparent ? '#00000000' : '#0d0c0f';
+  return sharp({ create: { width: size, height: size, channels: 4, background } }).composite([{ input: mark }]).png().toBuffer();
 };
 
 const sizes = [16, 32, 48, 64, 128, 256];
 // Tight padding for tabs; home-screen icons get more, since iOS rounds the corners.
-const frames = await Promise.all(sizes.map(size => tile(size, 0.06)));
+const frames = await Promise.all(sizes.map(size => tile(size, 0.06, true)));
 const header = Buffer.alloc(6 + sizes.length * 16);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(sizes.length, 4);
