@@ -1,5 +1,6 @@
 import { UNPAID_TTL, orderPuts, holdKey, bumpOrders } from './orders.js';
 import { stockKey, checkoutStock } from './stock.js';
+import { linePieces } from '../../data/catalog.js';
 import { HttpError } from './http.js';
 import { releaseExpiredHolds } from './holds.js';
 
@@ -15,7 +16,7 @@ const pause = round => new Promise(r => setTimeout(r, (5 + Math.random() * 20) *
 // the last unit. The order is unpaid: its receipt waits for payment. `products` are the internal ones, read for
 // `continueSelling`.
 export async function submitOrder(env, id, fingerprint, record, { products = [] } = {}) {
-  const ids = [...new Set(record?.lines.map(l => l.id))];
+  const ids = [...new Set(record?.lines.flatMap(l => linePieces(l).map(pc => pc.id)))];
   let freed = false;
   for (let round = 0; round < ROUNDS; round++) {
     if (round) await pause(round);

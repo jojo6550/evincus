@@ -25,7 +25,7 @@ export const chargeRows = r => [
   ['Subtotal', money(r.subtotalCents)],
   ...(r.taxCents != null ? [[`GCT (${pct(r.taxBps)})`, money(r.taxCents)]] : []),
   ...(r.feeCents != null ? [[`Processing fee (${pct(r.feeBps)}, non-refundable)`, money(r.feeCents)]] : []),
-  ['Total', `${money(r.totalCents)} USD`],
+  ['Total', `${money(r.totalCents)} JMD`],
 ];
 
 const REGIONS = new Intl.DisplayNames('en', { type: 'region' });

@@ -3,6 +3,7 @@
 // stock document it touches, so a hold is released at most once and never after a cancel or a payment.
 import { orderKey, orderPuts, holdKey, findOrder, changeOrder, bumpOrders, UNPAID_TTL } from './orders.js';
 import { stockKey, stockDoc, adjKey } from './stock.js';
+import { linePieces } from '../../data/catalog.js';
 import { walkDays } from './retention.js';
 import { alert } from './alerts.js';
 
@@ -12,19 +13,20 @@ const quiet = { error() {} };
 const variantOf = l => `${l.color}|${l.size}`;
 const idOfHold = name => name.slice('hold:'.length + 14); // hold:<13-digit ms>:<id>
 
-async function stockEntries(env, lines) {
-  const ids = [...new Set(lines.map(l => l.id))];
+async function stockEntries(env, pieces) {
+  const ids = [...new Set(pieces.map(l => l.id))];
   return new Map(await Promise.all(ids.map(async pid => [pid, await env.ORDERS.getEntry(stockKey(pid))])));
 }
 
 // One commit: the order (version-checked) and its stock documents, each line's committed moved by `sign * qty`.
 // `fits(line, doc)` may refuse a line (re-hold with no units left). -> true committed, false lost a race, null refused.
 async function moveStock(env, { cur, version, record, sign, reason, now, opId, fits = () => true, deletes = [] }) {
-  const entries = await stockEntries(env, cur.lines);
+  const pieces = cur.lines.flatMap(linePieces); // a set line moves each piece
+  const entries = await stockEntries(env, pieces);
   const docs = new Map([...entries].map(([pid, e]) => [pid, JSON.parse(e.value ?? '{}')]));
   const at = now.toISOString();
   const adjs = [];
-  for (const [i, l] of cur.lines.entries()) {
+  for (const [i, l] of pieces.entries()) {
     const doc = docs.get(l.id), variant = variantOf(l);
     if (!Object.hasOwn(doc, variant)) continue; // renamed or removed since the order: nothing to move
     if (!fits(l, doc[variant])) return null;

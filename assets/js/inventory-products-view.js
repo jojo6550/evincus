@@ -5,7 +5,7 @@ import { variantWidths } from '../../data/photos.js';
 export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 const money = c => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
-const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'JMD', currencyDisplay: 'narrowSymbol', notation: 'compact', maximumFractionDigits: 1 });
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Jamaica' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const attr = (on, name) => (on ? ` ${name}` : '');
@@ -69,8 +69,6 @@ export const ERRORS = {
   'category-invalid': ['f-category', 'The category is too long.'], 'era-unknown': ['f-era', 'Pick an era.'],
   'price-required': ['f-price', 'Add a price before making it Active.'], 'price-invalid': ['f-price', 'The price must be more than 0.'],
   'sale-price-invalid': ['f-sale', 'The sale price must be more than 0 and less than the price.'],
-  'jmd-price-invalid': ['f-jmd', 'The JMD price must be more than 0.'],
-  'jmd-sale-price-invalid': ['f-jmd-sale', 'The JMD sale price must be more than 0 and less than the JMD price.'],
   'cost-invalid': ['f-cost', 'Cost per item must be 0 or more.'], 'low-stock-invalid': ['f-low', 'Low stock at must be a whole number, 0 or more.'],
   'sizes-required': ['s-new', 'Add a size before making it Active.'], 'size-invalid': ['s-new', 'Size names need 1 to 100 characters and no "|".'],
   'size-duplicate': ['s-new', 'Two sizes have the same name.'], 'size-has-stock': [null, 'A size with stock can’t be removed. Bring its stock to 0 first.'],
@@ -196,7 +194,7 @@ export function pageHtml(pg, { conflict, eraName, photos }) {
         ${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}"${attr(e.status === k, 'selected')}>${v}</option>`).join('')}
       </select>
     </div>
-    <p class="pp__sub">${pg.isNew ? 'Shoppers can’t see it until it’s Active and its era is live.' : `${esc(eraName)} era · ${plural(Object.keys(pg.stock).length, 'variant')} · ${available} available${o.status === 'active' ? ` · <a href="/products/${encodeURIComponent(o.id)}" target="_blank" rel="noopener">View on store ↗</a>` : ''}`}</p>
+    <p class="pp__sub">${pg.isNew ? 'Shoppers can’t see it until it’s Active and its era is live.' : `${esc(eraName)} era · ${plural(Object.keys(pg.stock).length, 'variant')} · ${available} available${o.status === 'active' && pg.eras?.find(x => x.slug === o.era)?.state !== 'store' ? ` · <a href="/products/${encodeURIComponent(o.id)}" target="_blank" rel="noopener">View on store ↗</a>` : ''}`}</p>
     <div class="pp__cols">
       <div class="pp__col">
         <section class="card" aria-labelledby="h-photos"><h2 class="card__title" id="h-photos">Photos <small>per colour · first is the cover</small></h2><div class="card__body" id="photos-body">${photos}</div></section>
@@ -213,10 +211,8 @@ export function pageHtml(pg, { conflict, eraName, photos }) {
         </section>
         <section class="card" aria-labelledby="h-pricing"><h2 class="card__title" id="h-pricing">Pricing</h2>
           <div class="two">
-            ${field('Price (USD)', 'f-price', `<input id="f-price" name="priceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.priceCents)}"${off}>`)}
-            ${field('Sale price (USD) <small>blank for none</small>', 'f-sale', `<input id="f-sale" name="salePriceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.salePriceCents)}"${off}>`)}
-            ${field('JMD price <small>exact, shown instead of the estimate</small>', 'f-jmd', `<input id="f-jmd" name="jmdPriceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.jmdPriceCents)}"${off}>`)}
-            ${field('JMD sale price', 'f-jmd-sale', `<input id="f-jmd-sale" name="jmdSalePriceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.jmdSalePriceCents)}"${off}>`)}
+            ${field('Price (JMD)', 'f-price', `<input id="f-price" name="priceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.priceCents)}"${off}>`)}
+            ${field('Sale price (JMD) <small>blank for none</small>', 'f-sale', `<input id="f-sale" name="salePriceCents" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cents(e.salePriceCents)}"${off}>`)}
             ${owner ? field('Cost per item', 'f-cost', `<input id="f-cost" name="costCents" type="number" inputmode="decimal" min="0" step="0.01" value="${cents(e.costCents)}">`) : ''}
           </div>
           ${owner ? `<p class="margin" id="margin">${esc(marginText(e))}</p>` : ''}

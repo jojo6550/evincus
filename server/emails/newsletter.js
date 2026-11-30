@@ -37,7 +37,7 @@ function dropSection(d, site) {
     ${e.tagline ? `<div style="padding-top:8px;font-family:${MARKER};font-size:22px;color:${C.hazard}">${esc(e.tagline)}</div>` : ''}
     ${e.story ? `<p style="margin:14px 0 0;font-family:${BODY};font-size:15px;line-height:1.55;color:${C.smoke}">${esc(e.story)}</p>` : ''}
     ${d.products.length ? productGrid(d.products, site) : ''}
-    <div style="padding-top:22px">${button(`${site}/index.html#era-${e.slug}`, 'Shop the drop')}</div>`)}`;
+    <div style="padding-top:22px">${button(`${site}/#era-${e.slug}`, 'Shop the drop')}</div>`)}`;
 }
 
 function saleSection(s, issue, site, last = false) {
@@ -47,7 +47,7 @@ function saleSection(s, issue, site, last = false) {
     <div style="font-family:${DISPLAY};font-size:72px;line-height:1;letter-spacing:-2px;color:${C.ink}">&minus;${s.percent}%</div>
     <div style="padding-top:6px">${mono(esc(eraNames(issue, s.eras)), C.ink, 12)}</div>
     <div style="padding:14px 0 20px">${mono(`Ends ${esc(when(s.endsAt))} (Jamaica time)`, C.ink, 12)}</div>
-    ${button(`${site}/index.html#shop`, 'Shop the sale', C.ink, C.hazard)}`, C.hazard);
+    ${button(`${site}/#shop`, 'Shop the sale', C.ink, C.hazard)}`, C.hazard);
 }
 
 function soonSection(e, site) {

@@ -22,7 +22,7 @@ async function cron(env, at) {
 }
 
 const linkFrom = html => {
-  const m = /newsletter\.html\?a=(\w+)&amp;id=([0-9a-f]+)&amp;t=([^"&]+)/.exec(html);
+  const m = /newsletter?\?a=(\w+)&amp;id=([0-9a-f]+)&amp;t=([^"&]+)/.exec(html);
   return { action: m[1], id: m[2], t: decodeURIComponent(m[3]) };
 };
 
@@ -163,7 +163,7 @@ test('after the send hour, a new drop emails every active subscriber once with t
   assert.ok(sent.every(e => !e.html.includes(UNSUB)));
   const mine = sent.find(e => e.to[0] === 'a@example.com');
   assert.equal(linkFrom(mine.html).id, a);
-  assert.match(mine.headers['List-Unsubscribe'], /newsletter\.html\?a=unsubscribe/);
+  assert.match(mine.headers['List-Unsubscribe'], /newsletter?\?a=unsubscribe/);
   assert.match(mine.html, /https:\/\/img\.test\/f\.png/);
   assert.equal(env.ORDERS.store.get(`nl-done:2026-10-10`).value, 'sent');
 

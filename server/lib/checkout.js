@@ -1,6 +1,7 @@
 import { PICKUP_LOCATIONS } from '../../data/fulfillment.js';
 import { COUNTRIES } from '../../data/countries.js';
 import { HttpError } from './http.js';
+import { linePieces, lineCost, PICK_SEP } from '../../data/catalog.js';
 import { HOLD_MS } from './orders.js';
 import { seal } from './crypto.js';
 
@@ -47,9 +48,9 @@ export async function buildOrder(env, id, q, { customer, fulfillment, address, n
     id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', placedAt: at, stockCommitted: true,
     holdUntil: new Date(+now + HOLD_MS).toISOString(),
     fulfilmentStatus: 'UNFULFILLED', events: [{ at, type: 'placed', by: null }],
-    lines: q.lines.map(({ key, id, name, color, size, qty, unitCents }) => {
-      const p = products.find(x => x.id === id);
-      return { key, id, name, color, size, qty, unitCents, sku: p.skus?.[`${color}|${size}`] ?? null, costCents: p.costCents ?? null };
+    lines: q.lines.map(({ key, id, name, color, size, qty, unitCents, parts }) => {
+      const skus = linePieces({ id, color, size, parts }).map(pc => products.find(x => x.id === pc.id)?.skus?.[`${pc.color}|${pc.size}`]);
+      return { key, id, name, color, size, qty, unitCents, ...(parts && { parts }), sku: skus.every(Boolean) ? skus.join(PICK_SEP) : null, costCents: lineCost({ id, parts }, products) };
     }),
     subtotalCents: q.subtotalCents, taxCents: q.taxCents, feeCents: q.feeCents, taxBps: q.tax.bps, feeBps: q.fee.bps, totalCents: q.totalCents,
     fulfillment,

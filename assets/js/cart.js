@@ -1,4 +1,4 @@
-import { imagesFor } from '../../data/catalog.js';
+import { imagesFor, PICK_SEP } from '../../data/catalog.js';
 import { findProduct } from './store.js';
 
 const KEY = 'evincus_bag';
@@ -17,15 +17,22 @@ function save() {
 }
 
 const lineId = (id, color, size) => `${id}|${color}|${size}`;
+const fitsOne = (p, color, size) => p.sizes.includes(size) && p.colors.some(c => c.name === color);
+// A set's line picks a colour and size for each piece (see setPieces).
+const fits = (p, i) => {
+  if (!p.parts) return fitsOne(p, i.color, i.size);
+  const colors = i.color.split(PICK_SEP), sizes = i.size.split(PICK_SEP);
+  return colors.length === p.parts.length && sizes.length === p.parts.length && p.parts.every((part, k) => fitsOne(part, colors[k], sizes[k]));
+};
 
 // Resolve stored lines against the catalog so prices can't drift from localStorage edits.
 export function lines() {
   return items
     .map(i => {
       const p = findProduct(i.id);
-      if (!p || !p.sizes.includes(i.size) || !p.colors.some(c => c.name === i.color)) return null;
+      if (!p || !fits(p, i)) return null;
       if (!Number.isInteger(i.qty) || i.qty < 1 || i.key !== lineId(i.id, i.color, i.size)) return null;
-      return { ...i, name: p.name, priceCents: p.priceCents, image: imagesFor(p, i.color)[0], totalCents: p.priceCents * i.qty };
+      return { ...i, name: p.name, priceCents: p.priceCents, image: imagesFor(p, p.parts ? undefined : i.color)?.[0], totalCents: p.priceCents * i.qty };
     })
     .filter(Boolean);
 }

@@ -226,7 +226,7 @@ test('daily summary waits for 8am Jamaica, lists paid orders with contact, money
   const [digest] = ownerMails(up);
   assert.match(digest.subject, /2026-10-03 \(1 orders\)/);
   const txn = (await env.ORDERS.get(`order:${id}`, 'json')).payment.transactionId;
-  for (const s of ['ann@example.com', 'Ann Lee', '+1 555 123 4567', 'TrendyHatz', txn, 'Subtotal', 'GCT (15%)', 'Processing fee (4.83%, non-refundable)', '$84.37 USD', 'Collected', '&lt;please pack carefully&gt;']) assert.ok(digest.html.includes(s), s);
+  for (const s of ['ann@example.com', 'Ann Lee', '+1 555 123 4567', 'TrendyHatz', txn, 'Subtotal', 'GCT (15%)', 'Processing fee (4.83%, non-refundable)', '$84.37 JMD', 'Collected', '&lt;please pack carefully&gt;']) assert.ok(digest.html.includes(s), s);
   assert.ok(!digest.html.includes('<please pack carefully>'));
   assert.ok(!/order value/i.test(digest.html));
   await cron(env, '2026-10-04T13:15:00Z');

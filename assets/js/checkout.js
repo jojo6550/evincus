@@ -36,7 +36,7 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
   }
   if (!container.isConnected) return;
   const total = pending?.expectedTotalCents ?? q.totalCents;
-  const payLabel = `Pay ${money(total)} USD`;
+  const payLabel = `Pay ${money(total)} JMD`;
   const input = (name, label, autocomplete, { type = 'text', max = 100, required = true } = {}) =>
     `<label>${label}<input name="${name}" type="${type}" autocomplete="${autocomplete}" maxlength="${max}"${required ? ' required' : ''}></label>`;
   container.innerHTML = `<form class="checkout-form">
@@ -63,7 +63,7 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
       <ul class="sum__items">${q.lines.map(l => `<li class="sum__row"><span>${esc(l.name)} × ${l.qty}<small>${esc(l.color)}, size ${esc(l.size)}</small></span><span>${formatPrice(l.totalCents)}</span></li>`).join('')}</ul>
       ${breakdown(q)}
     </div>
-    <p class="bag__note">You'll be charged ${money(total)} USD${currentCurrency() === 'USD' ? '' : ` (${formatPrice(total)})`}. Other currencies are estimates; your bank sets the final rate.</p>
+    <p class="bag__note">You'll be charged ${money(total)} JMD${currentCurrency() === 'JMD' ? '' : ` (${formatPrice(total)})`}. Other currencies are estimates; your bank sets the final rate.</p>
     <p class="pay-error" role="alert" hidden></p>
     <button type="submit" class="btn btn--solid bag__go pay-btn">${CARD_ICON}<span data-label>${payLabel}</span></button>
     <button type="button" class="text-btn mono" data-act="back">← Back to cart</button>
@@ -124,7 +124,7 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
       remember({ ...pending, orderId: order.id });
       placed = true;
       const payment = await api('POST', `/api/orders/${encodeURIComponent(order.id)}/pay`, {});
-      if (payment?.paid) location.assign(`/order.html?order=${encodeURIComponent(order.id)}`);
+      if (payment?.paid) location.assign(`/order?order=${encodeURIComponent(order.id)}`);
       else if (typeof payment?.url === 'string') location.assign(payment.url);
       else throw new ApiError(0, null);
     } catch (err) {

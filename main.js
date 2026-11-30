@@ -10,7 +10,9 @@ import { createApp } from './server/index.js';
 import { serveStatic } from './server/static.js';
 import { kvStore } from './server/lib/kv-store.js';
 import { mediaStore } from './server/lib/media.js';
-import { seedCatalog } from './server/lib/catalog-store.js';
+import { seedCatalog, migrateToJmd, CURRENCY_KEY } from './server/lib/catalog-store.js';
+import { getRates } from './server/lib/fx.js';
+import { CURRENCY } from './data/catalog.js';
 import { ERAS } from './data/eras/index.js';
 import manifest from './assets/js/image-manifest.js';
 import { kvLimiter } from './server/lib/limiter.js';
@@ -53,6 +55,12 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 // An empty KV gets the era files once, before the first request; serving an empty store silently is worse than not starting.
 try {
   if (await seedCatalog(env, { modules: ERAS, manifest, root, seedStock: Number(process.env.SEED_STOCK ?? 0) })) log.info('catalog.seeded');
+  if ((await env.ORDERS.get(CURRENCY_KEY)) !== CURRENCY) {
+    const { rates } = await getRates({ env, now: new Date(), log, waitUntil: () => {} });
+    // shortcut: 157 JMD per USD when the rate source is down at the one migration; only costs and unlisted products use it
+    const rate = rates.JMD ?? 157;
+    if (await migrateToJmd(env, { modules: ERAS, rate })) log.info('catalog.migrated_jmd', { rate });
+  }
 } catch (err) {
   log.error('catalog.seed_failed', { message: String(err?.message ?? err) });
   process.exit(1);

@@ -21,24 +21,24 @@ const grid = document.getElementById('grid');
 document.getElementById('total').textContent = PRODUCTS.length;
 document.getElementById('pieces').textContent = PRODUCTS.length;
 grid.innerHTML = PRODUCTS.map(p => {
-  const imgs = imagesFor(p, p.colors[0].name) || [];
+  const imgs = imagesFor(p, p.colors[0]?.name) || []; // a set has no colours of its own: its pieces' photos
   const [front, back] = [imgs[0], imgs[1] || imgs[0]];
   const tag = !p.buyable && isLive() ? [p.soldOut ? 'Sold out' : 'Ended'] : p.sale ? [saleTag(p), true] : TAGS[p.id];
-  const colors = p.colors.length > 1 ? p.colors.length + ' colors' : p.colors[0].name;
+  const colors = p.parts ? `${p.parts.length}-piece set` : p.colors.length > 1 ? p.colors.length + ' colors' : p.colors[0].name;
   return `<a class="card" href="/products/${esc(p.id)}" data-product="${esc(p.id)}" data-era="${esc(p.era)}">
     <div class="card__img">
       ${tag ? `<span class="tag ${tag[1] ? 'tag--hot ' : ''}mono">${esc(tag[0])}</span>` : ''}
       <img ${imageAttrs(front)} alt="${esc(p.name)}" loading="lazy">
       <img class="alt" ${imageAttrs(back)} alt="" loading="lazy">
     </div>
-    <div class="card__meta"><h3>${esc(p.name)}</h3><span class="price" data-price="${esc(p.id)}">${priceHtml(p)}</span><span class="mono">${esc(eraName(p.era))} · ${esc(colors)}<span data-usd> · USD</span></span></div>
+    <div class="card__meta"><h3>${esc(p.name)}</h3><span class="price" data-price="${esc(p.id)}">${priceHtml(p)}</span><span class="mono">${esc(eraName(p.era))} · ${esc(colors)}<span data-base> · JMD</span></span></div>
   </a>`;
 }).join('');
 if (!isLive()) grid.innerHTML = OFFLINE_NOTE;
 grid.removeAttribute('aria-busy');
 const reprice = () => {
   for (const el of grid.querySelectorAll('[data-price]')) el.innerHTML = priceHtml(PRODUCTS.find(p => p.id === el.dataset.price));
-  for (const el of grid.querySelectorAll('[data-usd]')) el.hidden = currentCurrency() !== 'USD';
+  for (const el of grid.querySelectorAll('[data-base]')) el.hidden = currentCurrency() !== 'JMD';
 };
 onCurrencyChange(reprice);
 currencyReady.then(reprice);

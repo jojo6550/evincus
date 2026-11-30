@@ -1,4 +1,5 @@
 import { HttpError } from './http.js';
+import { linePieces } from '../../data/catalog.js';
 import { isOpId, readOpEntry, opPut } from './ops.js';
 
 // Stock is one document per product, `stock:<productId>` → { '<colour>|<size>': { onHand, committed } }, so a
@@ -14,20 +15,21 @@ export const stockDoc = doc => JSON.stringify(doc instanceof Map ? Object.fromEn
 export const adjKey = (productId, iso, opId, i) => `adj:${productId}:${iso}:${opId}:${String(i).padStart(3, '0')}`;
 
 // Commits each order line against its product's stock document, as read into `entries` (productId → getEntry
-// result). Pure: one check and one put per product, plus an unguarded adj: put per line.
+// result; a set line moves each piece's). Pure: one check and one put per product, plus an unguarded adj: put per
+// piece. A shortage names the order line.
 export function checkoutStock(entries, lines, products, { orderId, now }) {
   const docs = new Map([...entries].map(([id, e]) => [id, JSON.parse(e.value ?? '{}')]));
   const at = now.toISOString();
   const short = [];
-  const adjs = lines.map((l, i) => {
-    const doc = docs.get(l.id);
-    const variant = `${l.color}|${l.size}`;
+  const adjs = lines.flatMap(l => linePieces(l).map(pc => [l, pc])).map(([l, pc], i) => {
+    const doc = docs.get(pc.id);
+    const variant = `${pc.color}|${pc.size}`;
     if (!Object.hasOwn(doc, variant)) { short.push({ key: l.key, status: 'unknown-item' }); return null; } // renamed or removed since the quote
     const { onHand = 0, committed = 0 } = doc[variant];
     // Clamped: an earlier continueSelling oversell is never shown to shoppers.
-    if (products.find(p => p.id === l.id)?.continueSelling !== true && l.qty > onHand - committed) short.push({ key: l.key, available: Math.max(0, onHand - committed) });
-    doc[variant] = { ...doc[variant], onHand, committed: committed + l.qty };
-    return { key: adjKey(l.id, at, orderId, i), value: JSON.stringify({ key: l.key, onHand: 0, committed: l.qty, reason: 'order', note: '', by: null, at, orderId }) };
+    if (products.find(p => p.id === pc.id)?.continueSelling !== true && pc.qty > onHand - committed) short.push({ key: l.key, available: Math.max(0, onHand - committed) });
+    doc[variant] = { ...doc[variant], onHand, committed: committed + pc.qty };
+    return { key: adjKey(pc.id, at, orderId, i), value: JSON.stringify({ key: pc.key, onHand: 0, committed: pc.qty, reason: 'order', note: '', by: null, at, orderId }) };
   });
   if (short.length) return { short };
   return {
@@ -82,11 +84,11 @@ export async function adjustStock(env, { opId, productId, changes, reason, note 
 }
 
 // Pages through every key under a prefix.
-export async function listAll(kv, prefix) {
+export async function listAll(kv, prefix, opts) {
   const keys = [];
   let cursor;
   for (;;) {
-    const page = await kv.list({ prefix, cursor });
+    const page = await kv.list({ ...opts, prefix, cursor });
     keys.push(...page.keys);
     if (page.list_complete) return keys;
     cursor = page.cursor;
@@ -94,11 +96,10 @@ export async function listAll(kv, prefix) {
 }
 
 export async function loadStock(env) {
-  const names = (await listAll(env.ORDERS, 'stock:')).map(k => k.name);
-  const docs = await Promise.all(names.map(name => env.ORDERS.get(name, 'json')));
+  // One list read, not a get per product: this runs on every catalog, quote and product-page request.
   const out = new Map();
-  names.forEach((name, i) => {
-    for (const [variant, s] of Object.entries(docs[i] ?? {})) out.set(`${name.slice('stock:'.length)}|${variant}`, { onHand: s.onHand ?? 0, committed: s.committed ?? 0 });
-  });
+  for (const { name, value } of await listAll(env.ORDERS, 'stock:', { values: true })) {
+    for (const [variant, s] of Object.entries(JSON.parse(value))) out.set(`${name.slice('stock:'.length)}|${variant}`, { onHand: s.onHand ?? 0, committed: s.committed ?? 0 });
+  }
   return out;
 }

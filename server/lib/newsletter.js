@@ -50,7 +50,7 @@ export async function verifyLink(env, id, token) {
 }
 
 export const siteUrl = env => String(env.SITE_URL ?? 'https://evincus.shop').replace(/\/+$/, '');
-export const pageLink = (env, action, id, t) => `${siteUrl(env)}/newsletter.html?a=${action}&id=${id}&t=${encodeURIComponent(t)}`;
+export const pageLink = (env, action, id, t) => `${siteUrl(env)}/newsletter?a=${action}&id=${id}&t=${encodeURIComponent(t)}`;
 
 // ---------- what's new ----------
 

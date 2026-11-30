@@ -1,6 +1,8 @@
 // Catalog rules shared by the site, the API and the tests. Pure: no I/O and no clock reads,
 // so callers pass `now`. The API's clock is the one that decides what can be bought.
 
+import { BUNDLES } from './bundles.js';
+
 export const MAX_QTY = 10;
 
 export const lineKey = (id, color, size) => `${id}|${color}|${size}`;
@@ -51,6 +53,11 @@ export const isVisible = (p, data) =>
 
 // Status of one bag line. Checks run in this order so nothing leaks about unreleased products.
 export function lineStatus(data, now, { id, color, size }) {
+  const set = setOf(id);
+  if (set) {
+    const pieces = setPieces(set, color, size);
+    return pieces ? pieces.map(pc => lineStatus(data, now, pc)).find(s => s !== 'ok') ?? 'ok' : 'unknown-item';
+  }
   const p = data.products.find(x => x.id === id);
   if (!p || !isVisible(p, data)) return 'unknown-item';
   const era = statusOf(data, p.era, now);
@@ -73,7 +80,50 @@ export function publicView(data, now) {
       const soldOut = soldOutVariants.length === p.colors.length * p.sizes.length;
       return { ...p, soldOut, soldOutVariants, buyable: status(p.era) === 'live' && !soldOut };
     });
-  return { eras, products };
+  const sets = BUNDLES.map(set => setView(set, set.parts.map(id => products.find(p => p.id === id)))).filter(Boolean);
+  return { eras, products: [...products, ...sets] };
+}
+
+// ---------- sets ----------
+// A set's bag line holds every piece's pick, joined by PICK_SEP: colour "Black + Brown", size "M + L".
+export const PICK_SEP = ' + ';
+export const setOf = id => BUNDLES.find(b => b.id === id);
+
+// [{ id, color, size }] per piece, or null when the picks don't fit the set.
+export function setPieces(set, color, size) {
+  const colors = String(color).split(PICK_SEP), sizes = String(size).split(PICK_SEP);
+  if (colors.length !== set.parts.length || sizes.length !== set.parts.length) return null;
+  return set.parts.map((id, i) => ({ id, color: colors[i], size: sizes[i] }));
+}
+
+// The set's price from its priced pieces: its own, or the pieces apart when that is lower. compareAtCents is apart
+// at full price, so the saving shows.
+export function setPrice(set, parts) {
+  const apart = parts.reduce((n, p) => n + p.priceCents, 0);
+  const full = parts.reduce((n, p) => n + (p.compareAtCents ?? p.priceCents), 0);
+  const priceCents = Math.min(set.priceCents, apart);
+  return full > priceCents ? { priceCents, compareAtCents: full } : { priceCents };
+}
+
+// A set as shoppers see it, from public pieces; null when a piece isn't public.
+function setView(set, parts) {
+  if (!parts.every(Boolean)) return null;
+  const soldOut = parts.some(p => p.soldOut);
+  return {
+    id: set.id, era: set.era, name: set.name, category: 'sets', ...setPrice(set, parts),
+    fabric: parts.map(p => `${p.name}: ${p.fabric}`).join('. '),
+    images: parts.map(p => imagesFor(p, p.colors[0].name)?.[0]).filter(Boolean),
+    colors: [], sizes: [],
+    parts: parts.map(({ id, name, colors, sizes, images, soldOutVariants }) => ({ id, name, colors, sizes, ...(images && { images }), soldOutVariants })),
+    soldOut, soldOutVariants: [], buyable: parts.every(p => p.buyable),
+  };
+}
+
+// Stock and cost of goods of an order or bag line: one entry per piece of a set, else the line itself.
+export const linePieces = l => (l.parts ? l.parts.map(p => ({ ...p, key: lineKey(p.id, p.color, p.size), qty: l.qty })) : [l]);
+export function lineCost(l, products) {
+  const costs = linePieces(l).map(pc => products.find(p => p.id === pc.id)?.costCents);
+  return costs.every(Number.isSafeInteger) ? costs.reduce((a, b) => a + b, 0) : null;
 }
 
 export function eraSummary(era, products) {
@@ -93,7 +143,10 @@ export function imagesFor(product, colorName) {
   return c?.images ?? product.images ?? product.colors[0]?.images;
 }
 
-export const money = cents => '$' + (cents / 100).toFixed(2);
+// Every price, charge and refund is in JMD cents. Other currencies are display estimates (assets/js/currency.js).
+export const CURRENCY = 'JMD';
+const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = cents => '$' + amount.format(cents / 100);
 
 export const findProduct = (products, id) => products.find(p => p.id === id);
 
@@ -124,23 +177,17 @@ export function bestSale(sales, slug, now) {
 }
 
 // Re-prices products under active sales and their own salePriceCents, whichever is lower. priceCents becomes the
-// sale price; compareAtCents keeps the original. A product with jmdPriceCents also gets `jmd`, the fixed JMD prices
-// shown instead of an estimate (display only: charges stay USD); its own sale needs jmdSalePriceCents for that.
+// sale price; compareAtCents keeps the original.
 const under = (v, max) => (Number.isSafeInteger(v) && v > 0 && v < max ? v : Infinity);
 export function applySales(data, sales, now) {
   const pending = pendingSales(sales, now);
-  const products = data.products.map(({ salePriceCents: own, jmdPriceCents, jmdSalePriceCents, ...p }) => {
+  const products = data.products.map(({ salePriceCents: own, ...p }) => {
     const s = bestSale(pending, p.era, now);
     const era = s ? salePrice(p.priceCents, s.percent) : Infinity;
     const fixed = under(own, p.priceCents);
-    const jmd = under(jmdPriceCents, Infinity);
-    if (era === Infinity && fixed === Infinity) return jmd === Infinity ? p : { ...p, jmd: { priceCents: jmd } };
-    if (fixed < era) {
-      const jmdSale = under(jmdSalePriceCents, jmd);
-      return { ...p, priceCents: fixed, compareAtCents: p.priceCents, ...(jmdSale !== Infinity && { jmd: { priceCents: jmdSale, compareAtCents: jmd } }) };
-    }
-    return { ...p, priceCents: era, compareAtCents: p.priceCents, sale: { id: s.id, percent: s.percent, endsAt: s.endsAt },
-      ...(jmd !== Infinity && { jmd: { priceCents: salePrice(jmd, s.percent), compareAtCents: jmd } }) };
+    if (era === Infinity && fixed === Infinity) return p;
+    if (fixed < era) return { ...p, priceCents: fixed, compareAtCents: p.priceCents };
+    return { ...p, priceCents: era, compareAtCents: p.priceCents, sale: { id: s.id, percent: s.percent, endsAt: s.endsAt } };
   });
   return { ...data, products, sales: pending };
 }

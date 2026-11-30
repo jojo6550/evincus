@@ -49,14 +49,14 @@ function lineHtml(l) {
 
 const row = (label, value, cls = '') => `<div class="sum__row${cls}"><span>${label}</span><span>${value}</span></div>`;
 const pct = bps => `${bps / 100}%`;
-// Rates come from the quote, so a rate change in data/fees.js needs no client edit. The total is always the USD
+// Rates come from the quote, so a rate change in data/fees.js needs no client edit. The total is always the JMD
 // amount WiPay charges; other rows follow the chosen currency.
 export const breakdownHtml = q => `
     ${row('Subtotal', formatPrice(q.subtotalCents))}
     ${row(`${esc(q.tax.label)} (${pct(q.tax.bps)})`, formatPrice(q.taxCents))}
     ${row(`${esc(q.fee.label)} (${pct(q.fee.bps)}, non-refundable)`, formatPrice(q.feeCents))}
-    ${row('Total', `${money(q.totalCents)} <small class="mono">USD</small>`, ' sum__total')}
-    ${currentCurrency() === 'USD' ? '' : `<p class="sum__est mono">${formatPrice(q.totalCents)}. Your bank sets the final rate.</p>`}`;
+    ${row('Total', `${money(q.totalCents)} <small class="mono">JMD</small>`, ' sum__total')}
+    ${currentCurrency() === 'JMD' ? '' : `<p class="sum__est mono">${formatPrice(q.totalCents)}. Your bank sets the final rate.</p>`}`;
 const checkout = enabled => `<button type="button" class="btn btn--solid bag__go" data-act="checkout"${enabled ? '' : ' disabled'}>Check out</button>`;
 
 function footHtml(s) {
@@ -125,7 +125,7 @@ function renderPay() {
   title.textContent = TITLES.pay;
   body.innerHTML = `
     <div class="pay">
-      <p class="pay__copy">You'll pay by card on WiPay's secure page. Refund requests must be sent within 24 hours of purchase. Review our <a href="/policies.html#refund" target="_blank" rel="noopener">refund policy</a>, <a href="/policies.html#pickup" target="_blank" rel="noopener">pickup</a> and <a href="/policies.html#shipping" target="_blank" rel="noopener">shipping</a> policies and <a href="/policies.html#terms" target="_blank" rel="noopener">terms</a> before you pay.</p>
+      <p class="pay__copy">You'll pay by card on WiPay's secure page. Refund requests must be sent within 24 hours of purchase. Review our <a href="/policies#refund" target="_blank" rel="noopener">refund policy</a>, <a href="/policies#pickup" target="_blank" rel="noopener">pickup</a> and <a href="/policies#shipping" target="_blank" rel="noopener">shipping</a> policies and <a href="/policies#terms" target="_blank" rel="noopener">terms</a> before you pay.</p>
       <div class="checkout-mount"></div>
     </div>`;
   foot.innerHTML = '';

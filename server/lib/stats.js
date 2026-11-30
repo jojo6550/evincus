@@ -1,3 +1,4 @@
+import { BUNDLES } from '../../data/bundles.js';
 import { HttpError } from './http.js';
 import { jamaicaDay, listOrders, findOrder, ordersRev } from './orders.js';
 import { remaining } from '../../data/refunds.js';
@@ -45,7 +46,7 @@ export function computeStats(rows, catalog, stock, bounds) {
   const at = new Map(perDay.map(p => [p.day, p]));
   for (const m of cur) { const p = at.get(dayOf(m)); p.cents += net(m); p.orders++; }
 
-  const eraOf = new Map(catalog.products.map(p => [p.id, p.era]));
+  const eraOf = new Map([...catalog.products, ...BUNDLES].map(p => [p.id, p.era]));
   const best = { product: new Map(), era: new Map(), colour: new Map(), size: new Map() };
   const add = (map, key, name, l) => {
     const e = map.get(key) ?? map.set(key, { key, name, units: 0, cents: 0 }).get(key);

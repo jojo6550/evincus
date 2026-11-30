@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { photoPath, manifestEntry } from '../../data/photos.js';
 import { imgPath } from '../../data/eras/merge.js';
+import { CURRENCY } from '../../data/catalog.js';
 import { storePhoto } from './media.js';
 import { listAll, stockKey, stockDoc } from './stock.js';
 
@@ -51,7 +52,7 @@ export async function loadCatalog(env) {
   if (!head) return { eras: [], products: [], media: {}, rev: null };
   const hit = cache.get(kv);
   if (hit?.rev === head.rev) return hit;
-  const read = async prefix => Promise.all((await listAll(kv, prefix)).map(({ name }) => kv.get(name, 'json')));
+  const read = async prefix => (await listAll(kv, prefix, { values: true })).map(({ value }) => JSON.parse(value));
   const [eraRecs, productRecs, order] = await Promise.all([read('era:'), read('product:'), kv.get(ERA_ORDER_KEY, 'json')]);
   const eraOrder = order ?? head.eraOrder ?? []; // data seeded before ERA_ORDER_KEY keeps its order in REV_KEY
   const media = {};
@@ -122,8 +123,47 @@ export async function seedCatalog(env, { modules, manifest, root, seedStock }) {
   }
   return kv.commit({ checks: unseeded, puts: [
     { key: ERA_ORDER_KEY, value: JSON.stringify(modules.map(m => m.era.slug)) },
+    { key: CURRENCY_KEY, value: CURRENCY }, // era files are in JMD: nothing to migrate
     { key: REV_KEY, value: JSON.stringify({ rev: crypto.randomUUID() }) },
   ] });
+}
+
+// The catalog's money currency. Catalogs from before it are in USD and are moved to JMD once by migrateToJmd.
+export const CURRENCY_KEY = 'catalog:currency';
+
+// One-time move of a USD catalog to JMD. A product in the era files takes its era-file price (the owner's JMD list);
+// any other amount is converted at `rate` (JMD per USD) to whole dollars. The old fixed JMD prices win over a
+// conversion. One commit per product (a commit allows 10 checks), each checked on the product and its own done key,
+// so a rerun after a crash never converts a product twice; the marker lands last. -> true when migrated.
+export const migratedKey = id => `catalog:jmd-done:${id}`;
+export async function migrateToJmd(env, { modules, rate }) {
+  const kv = env.ORDERS;
+  const marker = await kv.getEntry(CURRENCY_KEY);
+  if (marker.value === CURRENCY) return false;
+  const head = await kv.get(REV_KEY, 'json');
+  if (!head) return false; // unseeded: the seed writes the marker
+  if (!(Number.isFinite(rate) && rate > 0)) throw new Error('migrateToJmd needs a JMD rate');
+  const listed = new Map(modules.flatMap(m => m.products.map(p => [p.id, p.priceCents])));
+  const jmd = cents => Math.round((cents * rate) / 100) * 100;
+  for (const { name: key } of await listAll(kv, 'product:')) {
+    const done = migratedKey(key.slice('product:'.length));
+    const [entry, flag] = await Promise.all([kv.getEntry(key), kv.getEntry(done)]);
+    if (!entry.value || flag.value !== null) continue;
+    const { jmdPriceCents, jmdSalePriceCents, salePriceCents, ...p } = JSON.parse(entry.value);
+    const priceCents = listed.get(p.id) ?? jmdPriceCents ?? jmd(p.priceCents);
+    const sale = salePriceCents == null ? null : jmdSalePriceCents ?? jmd(salePriceCents);
+    const value = JSON.stringify({
+      ...p, priceCents, ...(sale != null && sale < priceCents && { salePriceCents: sale }),
+      ...(Number.isSafeInteger(p.costCents) && { costCents: jmd(p.costCents) }),
+    });
+    if (!await kv.commit({ checks: [{ key, version: entry.version }, { key: done, version: null }], puts: [{ key, value }, { key: done, value: '' }] })) {
+      throw new Error(`migrateToJmd: ${key} changed while migrating; restart to finish`);
+    }
+  }
+  return kv.commit({
+    checks: [{ key: CURRENCY_KEY, version: marker.version }],
+    puts: [{ key: CURRENCY_KEY, value: CURRENCY }, { key: REV_KEY, value: JSON.stringify({ ...head, rev: crypto.randomUUID() }) }],
+  });
 }
 
 const DATA_PREFIXES = ['era:', 'product:', 'stock:'];

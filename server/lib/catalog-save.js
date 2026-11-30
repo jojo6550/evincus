@@ -49,8 +49,6 @@ export function validateProduct(p, { eras = [], products = [], stock = {}, curre
   check(!isText(p.category, 60), 'category-invalid');
   check(p.priceCents !== null && !(Number.isSafeInteger(p.priceCents) && p.priceCents > 0), 'price-invalid');
   check(p.salePriceCents != null && !(Number.isSafeInteger(p.salePriceCents) && p.salePriceCents > 0 && p.salePriceCents < p.priceCents), 'sale-price-invalid');
-  check(p.jmdPriceCents != null && !(Number.isSafeInteger(p.jmdPriceCents) && p.jmdPriceCents > 0), 'jmd-price-invalid');
-  check(p.jmdSalePriceCents != null && !(Number.isSafeInteger(p.jmdSalePriceCents) && p.jmdSalePriceCents > 0 && p.jmdSalePriceCents < p.jmdPriceCents), 'jmd-sale-price-invalid');
   check(!(Number.isSafeInteger(p.costCents) && p.costCents >= 0), 'cost-invalid');
   check(typeof p.continueSelling !== 'boolean', 'continue-selling-invalid');
   check(!(Number.isSafeInteger(p.lowStockAt) && p.lowStockAt >= 0), 'low-stock-invalid');
@@ -65,7 +63,8 @@ export function validateProduct(p, { eras = [], products = [], stock = {}, curre
     check(p.priceCents === null, 'price-required');
     check(!sizes.length, 'sizes-required');
     check(!colors.length, 'colors-required');
-    check(!photos.flatMap(arr).length, 'photo-required');
+    // A physical-store era is never on the website, so its products only need what inventory records.
+    check(!photos.flatMap(arr).length && eras.find(e => e.slug === p.era)?.state !== 'store', 'photo-required');
   }
   const skus = isObject(p.skus) ? colors.flatMap(c => sizes.map(s => p.skus[`${c.name}|${s}`])).filter(s => s !== undefined) : null;
   check(!skus?.every(s => typeof s === 'string' && s === s.trim() && s.length >= 1 && s.length <= 64), 'sku-invalid');
@@ -107,7 +106,6 @@ function productDoc(p, { current, catalog, source, at }) {
     id: p.id, era: p.era, status: p.status, name: p.name, ...(p.description !== undefined && { description: p.description }),
     fabric: p.fabric, category: p.category, priceCents: p.priceCents,
     ...(p.salePriceCents != null && { salePriceCents: p.salePriceCents }),
-    ...(p.jmdPriceCents != null && { jmdPriceCents: p.jmdPriceCents }), ...(p.jmdSalePriceCents != null && { jmdSalePriceCents: p.jmdSalePriceCents }),
     costCents: p.costCents, sizes: p.sizes,
     colors: p.colors.map(c => ({ name: c.name, hex: c.hex, ...(c.ring !== undefined && { ring: c.ring }), ...(c.images !== undefined && { images: c.images.map(ref) }) })),
     ...(p.images !== undefined && { images: p.images.map(ref) }),
@@ -122,7 +120,7 @@ const quoted = v => `"${v ?? ''}"`;
 const listed = a => a.join(', ') || '—';
 const EDITS = [ // field, label, how a value reads (none: "<label> edited")
   ['name', 'Name', quoted], ['status', 'Status', String], ['era', 'Era', String], ['category', 'Category', String],
-  ['fabric', 'Fabric', quoted], ['description', 'Description'], ['priceCents', 'Price', cents], ['salePriceCents', 'Sale price', cents], ['jmdPriceCents', 'JMD price', cents], ['jmdSalePriceCents', 'JMD sale price', cents], ['costCents', 'Cost', cents],
+  ['fabric', 'Fabric', quoted], ['description', 'Description'], ['priceCents', 'Price', cents], ['salePriceCents', 'Sale price', cents], ['costCents', 'Cost', cents],
   ['sizes', 'Sizes', listed], ['continueSelling', 'Keep selling when out of stock', v => (v ? 'on' : 'off')], ['lowStockAt', 'Low stock at', String],
 ];
 // One { field, summary } per changed field, for history.
@@ -208,7 +206,8 @@ export function validateEra(e) {
   check(!isText(e.tagline ?? '', 200), 'tagline-invalid');
   check(!isText(e.story ?? '', 5000), 'story-invalid');
   check(e.hero != null && !isRef(e.hero), 'hero-invalid');
-  check(!['draft', 'published', 'archived'].includes(e.state), 'state-invalid');
+  // 'store': a physical-store era, kept off the website (only 'published' eras are public) but tracked in inventory.
+  check(!['draft', 'published', 'archived', 'store'].includes(e.state), 'state-invalid');
   check(!isIso(e.dropsAt ?? null), 'drops-at-invalid');
   check(!isIso(e.endsAt ?? null), 'ends-at-invalid');
   if (e.state === 'published') {
