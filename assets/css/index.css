@@ -187,8 +187,8 @@ section { padding-block: clamp(48px, 7vw, 104px); }
 .reel__count { color: var(--smoke); font-variant-numeric: tabular-nums; }
 .reel__count b { color: var(--bone); font-weight: 500; }
 .reel__dots { display: flex; gap: 4px; min-width: 0; }
-.reel__dot { flex: 1; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
-.reel__dot::before, .reel__dot::after { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: var(--char); }
+.reel__dot { flex: 1; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
+.reel__dot::before, .reel__dot::after { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px; background: var(--char); }
 .reel__dot::after { background: var(--bone); transform: scaleX(0); transform-origin: left; }
 .reel__dot.is-done::after { transform: scaleX(1); }
 .reel__dot.is-on::after { animation: reelFill 5s linear forwards; }
@@ -241,7 +241,7 @@ section { padding-block: clamp(48px, 7vw, 104px); }
 /* ---------- footer ---------- */
 footer { position: relative; isolation: isolate; border-top: 1px solid var(--char); padding-block: 56px 32px; background: radial-gradient(120% 70% at 85% 0%, rgba(232, 50, 60, .10), transparent 60%), linear-gradient(180deg, var(--ink), var(--ash)); }
 footer::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--hazard) 30%, var(--hazard) 70%, transparent); box-shadow: 0 0 24px 2px rgba(232, 50, 60, .45); }
-.foot { display: grid; grid-template-columns: 1fr; gap: 40px; }
+.foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
 .foot h3 { margin: 0 0 10px; font-weight: 900; font-variation-settings: "wdth" 125; text-transform: uppercase; font-size: clamp(24px, 3vw, 36px); line-height: 1; }
 .foot h3::after { content: ""; display: block; width: 44px; height: 3px; margin-top: 14px; background: var(--hazard); }
 .foot p { margin: 0 0 20px; color: var(--smoke); }
@@ -698,6 +698,9 @@ button.btn--line:disabled { background: transparent; color: var(--bone); }
 /* sale prices */
 .price__was { color: var(--smoke); text-decoration-color: var(--hazard); text-decoration-thickness: 2px; margin-right: .3em; }
 .price__now { color: var(--hazard); font-weight: 500; }
+/* A sale price may wrap between was and now, never inside either: on a narrow card both don't fit on one line. */
+.price__was, .price__now { white-space: nowrap; }
+.price:has(.price__now) { white-space: normal; }
 .pdp__sale { margin: -10px 0 0; color: var(--hazard); }
 .era-card__sale { margin: 0; color: var(--hazard); }
 

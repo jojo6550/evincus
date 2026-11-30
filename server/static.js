@@ -22,6 +22,9 @@ const TYPES = {
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
 };
 const PAGE = /^\/[a-z0-9-]+\.html$/;
+// Pages and the modules they load revalidate (ETag, 304) on every load: their URLs are not versioned, so a cached
+// module could pair an old file with a newly deployed one and break the page for up to the cache time.
+const CODE = new Set(['.html', '.js', '.mjs', '.css', '.json']);
 const DIRS = ['/assets/', '/data/'];
 const MISSING = new Set(['ENOENT', 'EISDIR', 'EACCES', 'EPERM', 'NotFound', 'IsADirectory', 'PermissionDenied']);
 
@@ -67,7 +70,7 @@ async function productPage(id, { env, readFile, catalog, now }) {
 async function staticResponse(req, { env = {}, readFile, statFile, data, now = new Date() }) {
   const catalog = async () => data ?? applyStock(await liveCatalog(env), await loadStock(env));
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
-  const send = (body, path, status = 200, cache = extension(path) === '.html' ? 'no-cache' : 'public, max-age=600') =>
+  const send = (body, path, status = 200, cache = CODE.has(extension(path)) ? 'no-cache' : 'public, max-age=600') =>
     new Response(req.method === 'HEAD' ? null : body, {
       status,
       headers: {

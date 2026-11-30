@@ -27,6 +27,7 @@ const to = (orderId, outcome) => new Response(null, {
 
 // GET /api/payments/wipay/return: WiPay sends the browser here. The query string is untrusted; only a hash over our
 // own total marks an order paid. Always a redirect to order.html, never WiPay's raw values or a 500.
+// checkout=error: WiPay may have taken the money but we could not confirm it, so the customer must not pay again.
 export async function wipayReturnRoute(req, c) {
   let orderId = null;
   try {
@@ -37,7 +38,7 @@ export async function wipayReturnRoute(req, c) {
     if (!attempt) { c.log.warn('payment.failed', { reason: 'unknown-attempt' }); return to(null, 'failed'); }
     orderId = attempt.orderId;
     const config = wipayConfig(c.env);
-    if (!config) { c.log.error('payment.failed', { orderId, attemptId, reason: 'payments-off' }); return to(orderId, 'failed'); }
+    if (!config) { c.log.error('payment.failed', { orderId, attemptId, reason: 'payments-off' }); return to(orderId, 'error'); }
     if (get('status') !== 'success') {
       await failAttempt(c, attemptId);
       c.log.info('payment.failed', { orderId, attemptId, reason: 'declined' });
@@ -47,12 +48,12 @@ export async function wipayReturnRoute(req, c) {
     if (!validTransactionId(transactionId, attemptId, config.environment) || !verifyHash({ transactionId, totalCents: attempt.totalCents, apiKey: config.apiKey, hash: get('hash') })) {
       c.log.error('payment.hash_mismatch', { orderId, attemptId, totalCents: attempt.totalCents });
       c.waitUntil(alert(c, 'payment.hash_mismatch', { subject: 'A WiPay return failed verification', rows: [['Order', orderId], ['Attempt', attemptId]] }));
-      return to(orderId, 'failed');
+      return to(orderId, 'error');
     }
     await confirmPayment(c, { attempt, attemptId, transactionId, reportedTotal: get('total'), currency: get('currency') });
     return to(orderId, 'paid');
   } catch (err) {
     c.log.error('payment.return_failed', { orderId, message: String(err?.message ?? err) });
-    return to(orderId, 'failed');
+    return to(orderId, orderId ? 'error' : 'failed');
   }
 }
