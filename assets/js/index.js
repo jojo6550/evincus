@@ -22,14 +22,14 @@ document.getElementById('total').textContent = PRODUCTS.length;
 document.getElementById('pieces').textContent = PRODUCTS.length;
 grid.innerHTML = PRODUCTS.map(p => {
   const imgs = imagesFor(p, p.colors[0]?.name) || []; // a set has no colours of its own: its pieces' photos
-  const [front, back] = [imgs[0], imgs[1] || imgs[0]];
+  const [front, back] = imgs;
   const tag = !p.buyable && isLive() ? [p.soldOut ? 'Sold out' : 'Ended'] : p.sale ? [saleTag(p), true] : TAGS[p.id];
   const colors = p.parts ? `${p.parts.length}-piece set` : p.colors.length > 1 ? p.colors.length + ' colors' : p.colors[0].name;
   return `<a class="card" href="/products/${esc(p.id)}" data-product="${esc(p.id)}" data-era="${esc(p.era)}">
     <div class="card__img">
       ${tag ? `<span class="tag ${tag[1] ? 'tag--hot ' : ''}mono">${esc(tag[0])}</span>` : ''}
       <img ${imageAttrs(front)} alt="${esc(p.name)}" loading="lazy">
-      <img class="alt" ${imageAttrs(back)} alt="" loading="lazy">
+      ${back ? `<img class="alt" ${imageAttrs(back)} alt="" loading="lazy">` : ''}
     </div>
     <div class="card__meta"><h3>${esc(p.name)}</h3><span class="price" data-price="${esc(p.id)}">${priceHtml(p)}</span><span class="mono">${esc(eraName(p.era))} · ${esc(colors)}<span data-base> · JMD</span></span></div>
   </a>`;
@@ -42,15 +42,6 @@ const reprice = () => {
 };
 onCurrencyChange(reprice);
 currencyReady.then(reprice);
-// Touch: swipe a card left for its second photo, right for the first, as hover does with a mouse.
-let swipeFrom = null;
-grid.addEventListener('touchstart', e => { swipeFrom = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
-grid.addEventListener('touchend', e => {
-  const card = e.target.closest('.card'), t = e.changedTouches[0];
-  if (!card || !swipeFrom) return;
-  const dx = t.clientX - swipeFrom.x, dy = t.clientY - swipeFrom.y;
-  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) card.classList.toggle('is-alt', dx < 0);
-}, { passive: true });
 grid.addEventListener('click', e => {
   const c = e.target.closest('[data-product]'); if (!c) return;
   e.preventDefault();
