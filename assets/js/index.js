@@ -42,6 +42,15 @@ const reprice = () => {
 };
 onCurrencyChange(reprice);
 currencyReady.then(reprice);
+// Touch: swipe a card left for its second photo, right for the first, as hover does with a mouse.
+let swipeFrom = null;
+grid.addEventListener('touchstart', e => { swipeFrom = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+grid.addEventListener('touchend', e => {
+  const card = e.target.closest('.card'), t = e.changedTouches[0];
+  if (!card || !swipeFrom) return;
+  const dx = t.clientX - swipeFrom.x, dy = t.clientY - swipeFrom.y;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) card.classList.toggle('is-alt', dx < 0);
+}, { passive: true });
 grid.addEventListener('click', e => {
   const c = e.target.closest('[data-product]'); if (!c) return;
   e.preventDefault();

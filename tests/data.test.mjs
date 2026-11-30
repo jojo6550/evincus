@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { imagesFor } from '../data/catalog.js';
 import { CATALOG, FOLDERS } from '../data/eras/index.js';
+import { BUNDLES } from '../data/bundles.js';
 
 const root = new URL('../', import.meta.url);
 const { eras, products } = CATALOG;
@@ -32,7 +33,7 @@ test('era photos are bare, safely named files in their own img folder', () => {
     const refs = [e.hero, ...products.filter(p => p.era === e.slug).flatMap(p => [
       ...(p.images ?? []),
       ...p.colors.flatMap(c => c.images ?? []),
-    ])];
+    ]), ...BUNDLES.filter(b => b.era === e.slug).flatMap(b => b.images ?? []).map(f => prefix + f)];
     for (const ref of refs) {
       assert.ok(ref.startsWith(prefix), `${ref} is not in ${prefix}`);
       const file = ref.slice(prefix.length);
