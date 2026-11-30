@@ -180,9 +180,9 @@ section { padding-block: 44px; }
 /* product grid: two across, tight type */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
 .card { display: grid; gap: 10px; align-content: start; text-decoration: none; }
-.card__img { position: relative; aspect-ratio: 1; background: var(--bone); overflow: hidden; max-width: 100%; touch-action: pan-y; }
+.card__img { position: relative; aspect-ratio: 1; background: #fff; overflow: hidden; max-width: 100%; touch-action: pan-y; }
 .card__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s, transform .6s cubic-bezier(.2,.7,.2,1); }
-.card__img .alt { object-fit: cover; opacity: 0; }
+.card__img .alt { opacity: 0; }
 /* .is-alt: a sideways swipe on touch screens (index.js) shows the second photo, as hover does. */
 .card:hover .card__img img:first-child, .card:focus-visible .card__img img:first-child, .card.is-alt .card__img img:first-child { opacity: 0; transform: scale(1.04); }
 .card:hover .card__img .alt, .card:focus-visible .card__img .alt, .card.is-alt .card__img .alt { opacity: 1; transform: scale(1.03); }
@@ -196,7 +196,7 @@ section { padding-block: 44px; }
 /* Phone layout only: min-width resets of these high-specificity rules would also beat .skel and other card states. */
 @media (max-width: 720px) {
   .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .card:last-child:nth-child(odd) .card__img { aspect-ratio: 16 / 10; background: #fff; }
+  .card:last-child:nth-child(odd) .card__img { aspect-ratio: 16 / 10; }
 }
 @media (min-width: 360.02px) { .card__meta .mono { display: block; } }
 @media (min-width: 720.02px) {
@@ -512,7 +512,7 @@ button.btn--line:disabled { background: transparent; color: var(--bone); }
 
 .lines { list-style: none; margin: 0; padding: 0; }
 .line { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding-block: 18px; border-bottom: 1px solid var(--char); }
-.line__img { aspect-ratio: 1; background: var(--bone); }
+.line__img { aspect-ratio: 1; background: #fff; }
 .line__img img { width: 100%; height: 100%; object-fit: contain; }
 .line__info { min-width: 0; }
 .line__name { margin: 0; font-weight: 800; font-variation-settings: "wdth" 112; font-size: 14px; letter-spacing: .02em; text-transform: uppercase; line-height: 1.2; }
@@ -583,11 +583,11 @@ button.btn--line:disabled { background: transparent; color: var(--bone); }
   padding: 60px 16px calc(24px + env(safe-area-inset-bottom, 0px)); max-height: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain;
 }
 .pdp__gallery { min-width: 0; }
-.pdp__main { position: relative; aspect-ratio: 1; background: var(--bone); overflow: hidden; }
+.pdp__main { position: relative; aspect-ratio: 1; background: #fff; overflow: hidden; }
 .pdp__main img { width: 100%; height: 100%; object-fit: contain; }
 .pdp__main .crop { border-color: var(--ink); }
 .pdp__thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; }
-.pdp__thumb { flex: none; width: 56px; height: 56px; padding: 0; background: var(--bone); border: 2px solid var(--char); cursor: pointer; }
+.pdp__thumb { flex: none; width: 56px; height: 56px; padding: 0; background: #fff; border: 2px solid var(--char); cursor: pointer; }
 .pdp__thumb img { width: 100%; height: 100%; object-fit: contain; }
 .pdp__thumb[aria-current="true"] { border-color: var(--hazard); }
 .pdp__info { min-width: 0; display: grid; align-content: start; gap: 18px; }
