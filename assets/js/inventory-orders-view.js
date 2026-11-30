@@ -84,7 +84,7 @@ export function rowsHtml(orders, { now = Date.now(), head = true, left }) {
 // ---- Order page ----
 
 const EVENTS = {
-  placed: () => 'Order placed', paid: () => 'Paid via WiPay', 'hold-released': () => 'Hold released (unpaid)', ready: () => 'Marked ready for pickup',
+  placed: () => 'Order placed', paid: () => 'Paid via WiPay', 'hold-released': () => 'Hold released (unpaid)', 'hold-extended': () => 'Hold extended: reached WiPay, never came back', ready: () => 'Marked ready for pickup',
   fulfilled: (e, o) => (o.fulfillment?.type === 'shipping' ? 'Shipped' : 'Picked up'),
   cancel: e => `Cancelled · ${e.restock ? 'items back in stock' : 'not put back in stock'}`,
   refund: e => `Refund recorded: ${money(e.amountCents ?? 0)}${e.restock ? ' · back in stock' : ''}${e.reason ? ` · “${e.reason}”` : ''}`,

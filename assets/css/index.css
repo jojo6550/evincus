@@ -194,6 +194,8 @@ section { padding-block: clamp(48px, 7vw, 104px); }
 .reel__dot.is-on::after { animation: reelFill 5s linear forwards; }
 .reel.is-paused .reel__dot.is-on::after { animation-play-state: paused; }
 .reel.is-stopped .reel__dot.is-on::after { animation: none; transform: scaleX(1); }
+/* With many photos a dot is ~14px wide, too small to tap: on touch they only show progress; the 48px buttons navigate. */
+@media (pointer: coarse) { .reel__dots { pointer-events: none; } }
 @keyframes reelFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .reel__ctrl { grid-column: 1 / -1; display: flex; gap: 8px; }
 .reel__btn {

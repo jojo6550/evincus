@@ -5,8 +5,8 @@ import { NOW } from './helpers/fixture.mjs';
 import { WIPAY, payOrder } from './helpers/pay.mjs';
 
 import { createHash } from 'node:crypto';
-import { releaseHold, releaseExpiredHolds, sweepUnpaid, recommit, redriveLate } from '../server/lib/holds.js';
-import { orderAction, UNPAID_TTL } from '../server/lib/orders.js';
+import { releaseHold, releaseExpiredHolds, sweepUnpaid, recommit, redriveLate, alertUnreturned } from '../server/lib/holds.js';
+import { orderAction, UNPAID_TTL, UNRETURNED_MS } from '../server/lib/orders.js';
 import { orderSummary } from '../server/lib/order-flow.js';
 import { formatTotal } from '../server/lib/wipay.js';
 const SHIRT = 'alpha-tee|Black, white print|S';
@@ -74,6 +74,8 @@ async function startPay(env, id, now) {
   return `/api/payments/wipay/return?status=success&transaction_id=${txn}&order_id=${aid}&total=${total}&currency=JMD&hash=${createHash('md5').update(txn + total + '123').digest('hex')}`;
 }
 const back = (env, url, now) => call('GET', url, { env, clock: () => now });
+// Past the extended hold of an attempt started at NOW + MIN, so a release really frees the stock.
+const LATE = NOW + MIN + UNRETURNED_MS + MIN;
 const act = async (env, id, action, now) => {
   const e = await env.ORDERS.getEntry(`order:${id}`);
   return orderAction(env, id, { opId: crypto.randomUUID(), version: e.version, action }, { by: 'owner@evincus.shop', now: at(now) });
@@ -161,8 +163,8 @@ test('a checkout short of stock frees an expired hold on the last unit; an unexp
 test('a late payment after release with the unit still there is held again, no alert', async () => {
   const { up, env, id } = await setupHeld();
   const url = await startPay(env, id, NOW + MIN);
-  await releaseHold(env, id, { now: at(NOW + 16 * MIN) });
-  await back(env, url, NOW + 17 * MIN);
+  await releaseHold(env, id, { now: at(LATE) });
+  await back(env, url, LATE + 1 * MIN);
   const o = order(env, id);
   assert.equal(o.paymentStatus, 'PAID');
   assert.equal(o.stockCommitted, true);
@@ -174,16 +176,16 @@ test('a late payment after release with the unit still there is held again, no a
 test('a late payment after the unit sold again: paid, hold lost, one alert, marker set, fulfil refused', async () => {
   const { up, env, id } = await setupHeld({ onHand: 2 });
   const url = await startPay(env, id, NOW + MIN);
-  await releaseHold(env, id, { now: at(NOW + 16 * MIN) });
-  assert.equal((await place(env, body(), () => NOW + 16 * MIN)).status, 201); // someone else buys both
-  await back(env, url, NOW + 17 * MIN);
+  await releaseHold(env, id, { now: at(LATE) });
+  assert.equal((await place(env, body(), () => LATE)).status, 201); // someone else buys both
+  await back(env, url, LATE + 1 * MIN);
   const o = order(env, id);
   assert.deepEqual([o.paymentStatus, o.holdLost, o.stockCommitted, o.alertedLate], ['PAID', true, false, true]);
   assert.equal(ownerMails(up).filter(e => e.subject.includes(id)).length, 1);
-  await back(env, url, NOW + 18 * MIN);
+  await back(env, url, LATE + 2 * MIN);
   assert.equal(ownerMails(up).filter(e => e.subject.includes(id)).length, 1, 'a replayed return sends no second alert');
-  await assert.rejects(act(env, id, { type: 'fulfilled' }, NOW + 20 * MIN), e => e.code === 'stock-short');
-  const refunded = await act(env, id, { type: 'refund', lines: [{ key: SHIRT, qty: 2 }], amountCents: 100, restock: false, reason: 'Sold out' }, NOW + 21 * MIN);
+  await assert.rejects(act(env, id, { type: 'fulfilled' }, LATE + 4 * MIN), e => e.code === 'stock-short');
+  const refunded = await act(env, id, { type: 'refund', lines: [{ key: SHIRT, qty: 2 }], amountCents: 100, restock: false, reason: 'Sold out' }, LATE + 5 * MIN);
   assert.equal(refunded.order.refundedCents, 100);
 });
 
@@ -193,16 +195,50 @@ test('a lost alert is retried by the cron once, then never again', async () => {
   const env = makeEnv(WIPAY); putStock(env, SHIRT, 2, 0);
   const id = (await place(env, body())).json.id;
   const url = await startPay(env, id, NOW + MIN);
-  await releaseHold(env, id, { now: at(NOW + 16 * MIN) });
-  await place(env, body(), () => NOW + 16 * MIN);
-  await back(env, url, NOW + 17 * MIN);
+  await releaseHold(env, id, { now: at(LATE) });
+  await place(env, body(), () => LATE);
+  await back(env, url, LATE + 1 * MIN);
   assert.deepEqual([order(env, id).holdLost, order(env, id).alertedLate], [true, undefined]);
   fail = false;
-  assert.equal(await redriveLate(cron(env, NOW + 30 * MIN)), 1);
+  assert.equal(await redriveLate(cron(env, LATE + 14 * MIN)), 1);
   assert.equal(order(env, id).alertedLate, true);
   assert.equal(ownerMails(up).filter(e => e.subject.includes(id)).length, 1);
-  assert.equal(await redriveLate(cron(env, NOW + 45 * MIN)), 0);
+  assert.equal(await redriveLate(cron(env, LATE + 29 * MIN)), 0);
   assert.equal(ownerMails(up).filter(e => e.subject.includes(id)).length, 1);
+});
+
+test('an order that reached WiPay and never came back keeps its stock 2 hours, and the owner is told once', async () => {
+  let fail = true;
+  const up = fakeUpstreams({ resend: { fail: b => fail && b.to[0] === 'owner@evincus.shop' } });
+  const env = makeEnv(WIPAY); putStock(env, SHIRT, 10, 0);
+  const id = (await place(env, body())).json.id;
+  const url = await startPay(env, id, NOW + MIN);
+  assert.equal(await releaseHold(env, id, { now: at(NOW + 16 * MIN) }), 'extended');
+  assert.equal(await releaseHold(env, id, { now: at(NOW + 17 * MIN) }), 'not-expired');
+  assert.equal(stockOf(env, SHIRT).committed, 2);
+  assert.equal(order(env, id).holdUntil, at(NOW + MIN + UNRETURNED_MS).toISOString());
+  assert.deepEqual(holds(env), [`hold:${String(NOW + MIN + UNRETURNED_MS).padStart(13, '0')}:${id}`]);
+  assert.equal(await alertUnreturned(cron(env, NOW + 16 * MIN)), 0, 'a failed send keeps the marker');
+  fail = false;
+  assert.equal(await alertUnreturned(cron(env, NOW + 31 * MIN)), 1);
+  assert.equal(await alertUnreturned(cron(env, NOW + 46 * MIN)), 0);
+  assert.equal(ownerMails(up).filter(e => e.subject.includes(id)).length, 1);
+  // Paid within the extension: the stock is still there, so nothing is lost.
+  await back(env, url, NOW + 90 * MIN);
+  assert.deepEqual([order(env, id).paymentStatus, order(env, id).stockCommitted, order(env, id).holdLost], ['PAID', true, undefined]);
+  assert.deepEqual(holds(env), []);
+});
+
+test('an extended hold is released once it runs out; a declined attempt is never extended', async () => {
+  const { env, id } = await setupHeld();
+  await startPay(env, id, NOW + MIN);
+  assert.equal(await releaseHold(env, id, { now: at(NOW + 16 * MIN) }), 'extended');
+  assert.equal(await releaseHold(env, id, { now: at(LATE) }), 'released');
+  assert.equal(stockOf(env, SHIRT).committed, 0);
+  const d = await setupHeld();
+  const aid = (await startPay(d.env, d.id, NOW + MIN)).match(/order_id=([A-Za-z0-9]+)/)[1];
+  await back(d.env, `/api/payments/wipay/return?status=failed&order_id=${aid}`, NOW + 2 * MIN);
+  assert.equal(await releaseHold(d.env, d.id, { now: at(NOW + 16 * MIN) }), 'released');
 });
 
 test('a crash between the paid commit and the follow-up is repaired by redriveLate', async () => {
