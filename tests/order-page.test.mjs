@@ -33,3 +33,10 @@ test('the URL is never trusted: checkout=paid on an unpaid order is failed', () 
   assert.deepEqual(settleReturn({ params: params('failed'), pending: { orderId: ID, items }, cart, status: { ...paid, id: 'EV-other' } }), { view: 'failed', consumed: false });
   assert.deepEqual(cart.eaten, []);
 });
+
+test('an error return on an unpaid order is unconfirmed, never "nothing charged"', () => {
+  const cart = fakeCart();
+  const unpaid = { ...paid, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID' };
+  assert.deepEqual(settleReturn({ params: params('error'), pending: { orderId: ID, items }, cart, status: unpaid }), { view: 'unconfirmed', consumed: false });
+  assert.deepEqual(settleReturn({ params: params('error'), pending: { orderId: ID, items }, cart, status: paid }), { view: 'paid', consumed: true });
+});

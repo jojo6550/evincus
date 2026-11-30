@@ -20,7 +20,7 @@ import { payRoute, orderStatusRoute, wipayReturnRoute } from './routes/payments.
 import { currenciesRoute } from './routes/currencies.js';
 import { financesRoute, financesCsvRoute } from './routes/finances.js';
 import { getRates } from './lib/fx.js';
-import { releaseExpiredHolds, sweepUnpaid, redriveLate } from './lib/holds.js';
+import { releaseExpiredHolds, sweepUnpaid, redriveLate, alertUnreturned } from './lib/holds.js';
 import { dailyOrderSummary } from './lib/digest.js';
 import { newsletter } from './lib/newsletter.js';
 import { subscribeRoute, confirmRoute, unsubscribeRoute } from './routes/newsletter.js';
@@ -181,6 +181,7 @@ export function createApp({ data, clock = () => Date.now() } = {}) {
       run(getRates(c)); // fetches when the cached rates are over 12 hours old
       run((async () => {
         await releaseExpiredHolds(env, c.now, { deadline: c.deadline, log });
+        await alertUnreturned(c);
         await redriveLate(c);
         await sweepUnpaid(env, c.now, { deadline: c.deadline, log });
       })());

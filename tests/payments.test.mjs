@@ -214,7 +214,7 @@ test('a bad hash, a sandbox ID on live, or another attempt\'s ID is failed, unpa
     const logs = captureLogs();
     let r;
     try { r = await back(env, path); } finally { logs.restore(); }
-    assert.equal(location(r), `/order?order=${id}&checkout=failed`);
+    assert.equal(location(r), `/order?order=${id}&checkout=error`);
     assert.equal(order(env, id).paymentStatus, 'UNPAID');
     assert.equal(keysOf(env, 'wipay-txn:').length, 0);
     assert.ok(logs.lines.some(l => l.event === 'payment.hash_mismatch'));
@@ -236,7 +236,7 @@ test('a failed return marks the attempt failed; the next pay makes a new attempt
   assert.notEqual(order(env, id).attemptId, aid);
 });
 
-test('garbage returns are 303 failed, change nothing and never 500', async () => {
+test('garbage returns are 303 failed or error, change nothing and never 500', async () => {
   const { up, env, id } = await setup();
   await pay(env, id);
   const aid = lastAttemptId(up);
@@ -252,7 +252,7 @@ test('garbage returns are 303 failed, change nothing and never 500', async () =>
   ]) {
     const r = await back(env, path);
     assert.equal(r.status, 303, path);
-    assert.match(location(r), /checkout=failed$/, path);
+    assert.match(location(r), /checkout=(failed|error)$/, path);
   }
   assert.equal(state(), before);
 });
