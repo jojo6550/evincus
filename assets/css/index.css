@@ -180,12 +180,11 @@ section { padding-block: 44px; }
 /* product grid: two across, tight type */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
 .card { display: grid; gap: 10px; align-content: start; text-decoration: none; }
-.card__img { position: relative; aspect-ratio: 1; background: #fff; overflow: hidden; max-width: 100%; touch-action: pan-y; }
+.card__img { position: relative; aspect-ratio: 1; background: #fff; overflow: hidden; max-width: 100%; }
 .card__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s, transform .6s cubic-bezier(.2,.7,.2,1); }
 .card__img .alt { opacity: 0; }
-/* .is-alt: a sideways swipe on touch screens (index.js) shows the second photo, as hover does. */
-.card:hover .card__img img:first-child, .card:focus-visible .card__img img:first-child, .card.is-alt .card__img img:first-child { opacity: 0; transform: scale(1.04); }
-.card:hover .card__img .alt, .card:focus-visible .card__img .alt, .card.is-alt .card__img .alt { opacity: 1; transform: scale(1.03); }
+.card:hover .card__img:has(.alt) img:not(.alt), .card:focus-visible .card__img:has(.alt) img:not(.alt) { opacity: 0; transform: scale(1.04); }
+.card:hover .card__img .alt, .card:focus-visible .card__img .alt { opacity: 1; transform: scale(1.03); }
 .tag { position: absolute; top: 6px; left: 6px; z-index: 2; background: var(--ink); color: var(--bone); padding: 3px 6px; font-size: 9px; letter-spacing: .1em; }
 .tag--hot { background: var(--hazard); color: var(--ink); }
 .card__meta { display: grid; grid-template-columns: 1fr; gap: 3px; align-items: baseline; }
@@ -400,8 +399,11 @@ form button:hover { background: var(--hazard); color: var(--bone); }
 
 /* ---------- touch: no sticky hover swaps ---------- */
 @media (hover: none) {
-  .card:hover:not(.is-alt) .card__img img:first-child { opacity: 1; transform: none; }
-  .card:hover:not(.is-alt) .card__img .alt { opacity: 0; transform: none; }
+  /* Touch: the photos sit side by side and the browser's own scroll handles the swipe (touch events misfire in iOS Safari). */
+  .card__img { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .card__img::-webkit-scrollbar { display: none; }
+  .card__img img { position: static; flex: 0 0 100%; scroll-snap-align: start; transition: none; }
+  .card .card__img img, .card:hover .card__img:has(.alt) img:not(.alt), .card:hover .card__img .alt { opacity: 1; transform: none; }
   .fig:hover img { filter: grayscale(.35) contrast(1.1) brightness(.92); transform: none; }
   .social:hover { background: none; color: inherit; }
   .social:hover p { color: var(--smoke); }
