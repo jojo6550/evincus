@@ -2,6 +2,7 @@
 // so callers pass `now`. The API's clock is the one that decides what can be bought.
 
 import { BUNDLES } from './bundles.js';
+import { imgPath } from './eras/merge.js';
 
 export const MAX_QTY = 10;
 
@@ -112,7 +113,7 @@ function setView(set, parts) {
   return {
     id: set.id, era: set.era, name: set.name, category: 'sets', ...setPrice(set, parts),
     fabric: parts.map(p => `${p.name}: ${p.fabric}`).join('. '),
-    images: parts.map(p => imagesFor(p, p.colors[0].name)?.[0]).filter(Boolean),
+    images: set.images?.map(f => imgPath(set.era, f)) ?? parts.map(p => imagesFor(p, p.colors[0].name)?.[0]).filter(Boolean),
     colors: [], sizes: [],
     parts: parts.map(({ id, name, colors, sizes, images, soldOutVariants }) => ({ id, name, colors, sizes, ...(images && { images }), soldOutVariants })),
     soldOut, soldOutVariants: [], buyable: parts.every(p => p.buyable),

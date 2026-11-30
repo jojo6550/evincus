@@ -30,8 +30,8 @@ function dot(c) {
   return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="${esc(c.hex)}"/>${ring}</svg>`;
 }
 
-// A set shows each piece in its chosen colour.
-const galleryImages = () => (p.parts ? picks.flatMap(x => imagesFor(x.part, x.color) ?? []) : imagesFor(p, picks[0].color) ?? []);
+// A set shows its own photos, then each piece in its chosen colour.
+const galleryImages = () => (p.parts ? [...new Set([...(p.images ?? []), ...picks.flatMap(x => imagesFor(x.part, x.color) ?? [])])] : imagesFor(p, picks[0].color) ?? []);
 
 function galleryHtml() {
   const imgs = galleryImages();
