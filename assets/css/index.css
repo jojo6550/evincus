@@ -69,7 +69,7 @@ header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; back
 /* header: brand + bag on top, section links as a swipe strip below */
 .nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding-block: 8px 0; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand img { width: 36px; height: 32px; object-fit: contain; }
+.brand img { width: 52px; height: 47px; object-fit: contain; }
 .brand b { font-weight: 900; font-variation-settings: "wdth" 125; font-size: 13px; letter-spacing: .2em; }
 .nav ul {
   display: flex; order: 3; flex: 0 0 calc(100% + var(--gutter) * 2); gap: 0; list-style: none; margin: 8px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter);
@@ -84,7 +84,6 @@ header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; back
 @media (min-width: 360.02px) { .brand b { letter-spacing: .28em; } }
 @media (min-width: 720.02px) {
   .nav { flex-wrap: nowrap; gap: 16px; padding-block: 12px; }
-  .brand img { width: 42px; height: 38px; }
   .brand b { font-size: 15px; letter-spacing: .32em; }
   .cart { min-height: auto; padding: 7px 12px; }
   .nav ul { order: 0; flex: 0 1 auto; gap: clamp(14px, 3vw, 36px); margin: 0; padding: 0; border-top: 0; overflow-x: visible; scrollbar-width: auto; }

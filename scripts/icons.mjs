@@ -16,19 +16,19 @@ for (let y = 0; y < info.height; y++) {
 }
 if (right < left) throw new Error('The logo is fully transparent');
 const logo = await sharp(data, { raw: info }).extract({ left, top, width: right - left + 1, height: bottom - top + 1 }).png().toBuffer();
-// The artwork is dark ink on light. Every derivative draws it in bone for the near-black brand: ink darkness becomes
-// opacity, so strokes are solid bone and the pale ghost letter stays a faint trace instead of a dark smudge.
-const BONE = [0xf3, 0xef, 0xe8];
+// The artwork is white "EV" letters behind near-black smoke. On the near-black brand the smoke would vanish, so the
+// shades are stretched: the darkest ink becomes smoke grey, white stays white, and anti-aliased edges fall between.
+const SMOKE = 0x8c;
 const ink = await sharp(logo).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const lum = i => 0.2126 * ink.data[i] + 0.7152 * ink.data[i + 1] + 0.0722 * ink.data[i + 2];
 let darkest = 255;
 for (let i = 0; i < ink.data.length; i += 4) if (ink.data[i + 3] > 200) darkest = Math.min(darkest, lum(i));
-const bone = Buffer.alloc(ink.data.length);
+const shaded = Buffer.from(ink.data);
 for (let i = 0; i < ink.data.length; i += 4) {
-  bone.set(BONE, i);
-  bone[i + 3] = Math.round(ink.data[i + 3] * Math.min(1, (255 - lum(i)) / (255 - darkest)));
+  const grey = Math.round(SMOKE + (255 - SMOKE) * Math.max(0, lum(i) - darkest) / (255 - darkest));
+  shaded[i] = shaded[i + 1] = shaded[i + 2] = grey;
 }
-const light = await sharp(bone, { raw: ink.info }).png().toBuffer();
+const light = await sharp(shaded, { raw: ink.info }).png().toBuffer();
 // Bone mark on an ink tile: tabs and home screens can be dark or light, and iOS fills transparency with black.
 const tile = async (size, pad) => {
   const padding = Math.max(1, Math.round(size * pad));
