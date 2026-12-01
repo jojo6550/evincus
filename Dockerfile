@@ -1,5 +1,5 @@
 # Render builds both services (render.yaml) from this image. Prod's KV lives on the disk mounted at /var/data.
-FROM node:22-slim
+FROM node:25-slim
 WORKDIR /app
 # Debian security fixes land before the node image is rebuilt with them, and the Trivy scan in CI fails on them.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
