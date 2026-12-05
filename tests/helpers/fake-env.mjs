@@ -90,7 +90,7 @@ export function makeEnv(over = {}) {
     NEWSLETTER_KEY: 'hmac-test-key',
     RESEND_API_KEY: 're_test',
     EMAIL_FROM: 'Evincus <no-reply@evincus.shop>',
-    OWNER_EMAIL: 'owner@evincus.shop',
+    OWNER_EMAILS: 'owner@evincus.shop',
     ALLOWED_ORIGINS: 'https://evincus.shop',
     COMMIT_SHA: 'abc1234',
     CUSTOMER_DATA_KEY: Buffer.alloc(32, 7).toString('base64'),

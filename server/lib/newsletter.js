@@ -107,7 +107,7 @@ async function prepare(c, day) {
     return;
   }
   const { subject, html } = newsletterEmail(issue, { site: siteUrl(c.env), now: c.now, address: c.env.POSTAL_ADDRESS });
-  await c.env.ORDERS.put(`nl-issue:${day}`, JSON.stringify({ day, subject, html, site: siteUrl(c.env), api: c.env.API_URL, from: c.env.EMAIL_FROM, format: 2, batchCount: 0, nextBatch: 0, cursor: null, prepared: false, through: c.now.toISOString() }), TTL);
+  await c.env.ORDERS.put(`nl-issue:${day}`, JSON.stringify({ day, subject, html, site: siteUrl(c.env), from: c.env.EMAIL_FROM, format: 2, batchCount: 0, nextBatch: 0, cursor: null, prepared: false, through: c.now.toISOString() }), TTL);
 }
 
 // Recipient snapshots are bounded records, not one ever-growing issue value.
@@ -130,12 +130,10 @@ async function prepareRecipients(c, keyName, job) {
 }
 
 async function unsubHeaders(env, id, token) {
-  const headers = { 'List-Unsubscribe': `<${pageLink(env, 'unsubscribe', id, token)}>` };
-  if (env.API_URL) {
-    headers['List-Unsubscribe'] = `<${String(env.API_URL).replace(/\/+$/, '')}/api/newsletter/unsubscribe?id=${id}&t=${encodeURIComponent(token)}>`;
-    headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
-  }
-  return headers;
+  return {
+    'List-Unsubscribe': `<${siteUrl(env)}/api/newsletter/unsubscribe?id=${id}&t=${encodeURIComponent(token)}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
 }
 
 async function sendIssue(c, keyName) {
@@ -181,7 +179,7 @@ async function sendIssue(c, keyName) {
       } else if (!selected.length) batch.sent = true;
       else {
         batch.to = await Promise.all(selected.map(async s => ({ ...s, token: s.token ?? await linkToken(c.env, s.id, s.generation) })));
-        const linkEnv = { SITE_URL: job.site ?? siteUrl(c.env), API_URL: job.api ?? c.env.API_URL };
+        const linkEnv = { SITE_URL: job.site ?? siteUrl(c.env) };
         const emails = await Promise.all(batch.to.map(async s => ({
           to: s.email, subject: job.subject,
           html: job.html.replaceAll(UNSUB, esc(pageLink(linkEnv, 'unsubscribe', s.id, s.token))),

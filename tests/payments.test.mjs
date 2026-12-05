@@ -9,7 +9,7 @@ import { formatTotal } from '../server/lib/wipay.js';
 import { ORDER_TTL } from '../server/lib/orders.js';
 
 const SHIRT = 'alpha-tee|Black, white print|S';
-const WIPAY = { WIPAY_ACCOUNT_NUMBER: '1234567890', WIPAY_API_KEY: '123', WIPAY_ENVIRONMENT: 'sandbox', API_URL: 'https://api.test' };
+const WIPAY = { WIPAY_ACCOUNT_NUMBER: '1234567890', WIPAY_API_KEY: '123', WIPAY_ENVIRONMENT: 'sandbox', SITE_URL: 'https://api.test' };
 const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, notes: 'call first', expectedTotalCents: 7336 });
 const withTee = over => applyStock({ ...FIXTURE, products: FIXTURE.products.map(p => (p.id === 'alpha-tee' ? { ...p, ...over } : p)) }, fixtureStock());
 const at = ms => () => ms;

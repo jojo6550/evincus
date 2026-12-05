@@ -36,15 +36,11 @@ services:
       # Email links and images. The API is same-origin, so no ALLOWED_ORIGINS.
       - key: SITE_URL
         value: https://evincus.shop
-      - key: API_URL
-        value: https://evincus.shop
       # live | maintenance | stocking. Anything but live shows a 503 page on evincus.shop; onrender.com always shows the store.
       # live needs WIPAY_ACCOUNT_NUMBER and WIPAY_API_KEY set: production refuses to start open without a way to pay.
       - key: STATUS
         value: live
       # Asked for once when the Blueprint is created.
-      - key: OWNER_EMAIL
-        sync: false
       - key: OWNER_EMAILS
         sync: false
       - key: POSTAL_ADDRESS
@@ -102,16 +98,12 @@ services:
         value: stocking
       # NEWSLETTER_HOUR unset keeps the newsletter cron off on dev.
       # Asked for once when the Blueprint is created; values in the gitignored .env.render-dev.
-      # SITE_URL, API_URL and KEEPALIVE_URL are the service's onrender.com URL (KEEPALIVE_URL + /api/health).
+      # SITE_URL and KEEPALIVE_URL are the service's onrender.com URL (KEEPALIVE_URL + /api/health).
       - key: SITE_URL
-        sync: false
-      - key: API_URL
         sync: false
       - key: KEEPALIVE_URL
         sync: false
       # Test inbox: dev must never email the real owner mailbox or subscribers.
-      - key: OWNER_EMAIL
-        sync: false
       - key: OWNER_EMAILS
         sync: false
       - key: POSTAL_ADDRESS

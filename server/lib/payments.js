@@ -5,6 +5,7 @@ import { submissionKey } from './submissions.js';
 import { wipayConfig, newAttemptId, requestPayment, formatTotal } from './wipay.js';
 import { sendOrderEmails, BACKOFF_MINUTES } from './delivery.js';
 import { alert } from './alerts.js';
+import { siteUrl } from './newsletter.js';
 import { lateFollowUp } from './holds.js';
 import { HttpError } from './http.js';
 import { lineCost } from '../../data/catalog.js';
@@ -42,7 +43,7 @@ export async function startPayment(c, orderId) {
   const { customer, address } = await revealOrder(c.env, seen);
   const { url, transactionId } = await requestPayment(config, {
     attemptId, totalCents: seen.totalCents, customer, address,
-    responseUrl: `${String(c.env.API_URL ?? '').replace(/\/+$/, '')}/api/payments/wipay/return`,
+    responseUrl: `${siteUrl(c.env)}/api/payments/wipay/return`,
     version: String(c.env.COMMIT_SHA ?? '').slice(0, 16),
   });
   const attempt = { orderId, totalCents: seen.totalCents, currency: 'JMD', url, wipayTransactionId: transactionId ?? null, createdAt: c.now.toISOString(), state: 'open' };
