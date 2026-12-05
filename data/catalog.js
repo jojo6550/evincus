@@ -2,6 +2,7 @@
 // so callers pass `now`. The API's clock is the one that decides what can be bought.
 
 import { BUNDLES } from './bundles.js';
+import { imgPath } from './eras/merge.js';
 
 export const MAX_QTY = 10;
 
@@ -46,6 +47,9 @@ export function applyStock(data, stock) {
 
 const isSoldOut = (p, color, size) => (p.available?.[`${color}|${size}`] ?? 0) <= 0 && p.continueSelling !== true;
 
+// Shoppers see "Only N left" at or below this many units of a variant.
+export const LOW_LEFT = 3;
+
 const eraOf = (data, slug) => data.eras.find(e => e.slug === slug);
 
 export const isVisible = (p, data) =>
@@ -78,7 +82,8 @@ export function publicView(data, now) {
       const soldOutVariants = p.colors.flatMap(c => p.sizes.map(s => [c.name, s])).map(([c, s]) => `${c}|${s}`)
         .filter(k => isSoldOut({ ...p, available }, ...k.split('|')));
       const soldOut = soldOutVariants.length === p.colors.length * p.sizes.length;
-      return { ...p, soldOut, soldOutVariants, buyable: status(p.era) === 'live' && !soldOut };
+      const low = p.continueSelling === true ? [] : Object.entries(available ?? {}).filter(([, n]) => n > 0 && n <= LOW_LEFT);
+      return { ...p, soldOut, soldOutVariants, ...(low.length && { lowStock: Object.fromEntries(low) }), buyable: status(p.era) === 'live' && !soldOut };
     });
   const sets = BUNDLES.map(set => setView(set, set.parts.map(id => products.find(p => p.id === id)))).filter(Boolean);
   return { eras, products: [...products, ...sets] };
@@ -112,9 +117,9 @@ function setView(set, parts) {
   return {
     id: set.id, era: set.era, name: set.name, category: 'sets', ...setPrice(set, parts),
     fabric: parts.map(p => `${p.name}: ${p.fabric}`).join('. '),
-    images: parts.map(p => imagesFor(p, p.colors[0].name)?.[0]).filter(Boolean),
+    images: set.images?.map(f => imgPath(set.era, f)) ?? parts.map(p => imagesFor(p, p.colors[0].name)?.[0]).filter(Boolean),
     colors: [], sizes: [],
-    parts: parts.map(({ id, name, colors, sizes, images, soldOutVariants }) => ({ id, name, colors, sizes, ...(images && { images }), soldOutVariants })),
+    parts: parts.map(({ id, name, colors, sizes, images, soldOutVariants, lowStock }) => ({ id, name, colors, sizes, ...(images && { images }), soldOutVariants, ...(lowStock && { lowStock }) })),
     soldOut, soldOutVariants: [], buyable: parts.every(p => p.buyable),
   };
 }

@@ -34,7 +34,7 @@ function card(era, count) {
       ${era.story ? `<p>${esc(era.story)}</p>` : ''}
       <p class="mono u-smoke">${[open && `${count} ${count === 1 ? 'piece' : 'pieces'}`, note(era)].filter(Boolean).map(esc).join(' · ')}</p>
       ${era.status === 'live' && eraSaleNote(era.slug) ? `<p class="era-card__sale mono">${esc(eraSaleNote(era.slug))}</p>` : ''}
-      ${open ? '<span class="era-card__go mono">Shop this era →</span>' : ''}
+      ${open ? '<span class="era-card__go mono">Shop this era →</span>' : '<a class="era-card__go mono" href="/#signup">Get the drop email →</a>'}
     </div>`;
   return open
     ? `<a class="era-card" href="/#era-${esc(era.slug)}">${body}</a>`

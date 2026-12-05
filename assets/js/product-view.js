@@ -1,6 +1,7 @@
 // Product view: a native <dialog> opened from the grid, a /products/<id> URL or an old #p-<id> link.
 import { imagesFor, PICK_SEP } from '../../data/catalog.js';
-import { findProduct, eraName, isLive, site } from './store.js';
+import { findProduct, eraName, isLive, site, products, eras } from './store.js';
+import { api } from './api.js';
 import * as cart from './cart.js';
 import { openBag } from './bag.js';
 import { priceHtml } from './sale.js';
@@ -16,6 +17,10 @@ let picks = [];
 const HOME_TITLE = 'Evincus Streetwear | Heavyweight Tees, Hoodies & Track Sets';
 
 const taken = (k, s) => picks[k].part.soldOutVariants.includes(`${picks[k].color}|${s}`);
+// The first chosen piece that is sold out, which a back-in-stock alert is for; none once the era has ended.
+const wanted = () => (eras().find(e => e.slug === p.era)?.status === 'live' ? picks.find((x, k) => x.size && taken(k, x.size)) : undefined);
+// The set this product is a piece of, while it can be bought.
+const setFor = id => products().find(s => s.parts?.some(x => x.id === id) && s.buyable);
 
 function buttonState() {
   if (!isLive()) return { text: 'Checking availability', disabled: true };
@@ -30,8 +35,8 @@ function dot(c) {
   return `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="${esc(c.hex)}"/>${ring}</svg>`;
 }
 
-// A set shows each piece in its chosen colour.
-const galleryImages = () => (p.parts ? picks.flatMap(x => imagesFor(x.part, x.color) ?? []) : imagesFor(p, picks[0].color) ?? []);
+// A set shows its own photos, then each piece in its chosen colour.
+const galleryImages = () => (p.parts ? [...new Set([...(p.images ?? []), ...picks.flatMap(x => imagesFor(x.part, x.color) ?? [])])] : imagesFor(p, picks[0].color) ?? []);
 
 function galleryHtml() {
   const imgs = galleryImages();
@@ -74,7 +79,19 @@ const optionsHtml = (x, k) => `
               <span>${esc(s)}</span>
             </label>`).join('')}
         </div>
-      </fieldset>`;
+      </fieldset>
+      <p class="pdp__low mono" data-low="${k}" hidden></p>`;
+
+function setHtml() {
+  const set = !p.parts && setFor(p.id);
+  if (!set) return '';
+  const others = set.parts.filter(x => x.id !== p.id).map(x => x.name).join(' and ');
+  return `
+      <a class="pdp__set" href="/products/${esc(set.id)}" data-open="${esc(set.id)}">
+        ${set.images?.[0] ? `<img ${imageAttrs(set.images[0], '72px')} alt="" loading="lazy">` : ''}
+        <span><span class="mono u-hazard">Complete the set</span><b>${esc(set.name)}</b><span class="mono u-smoke">With the ${esc(others)} · ${priceHtml(set)}</span></span>
+      </a>`;
+}
 
 function render() {
   const careNote = site().careNote;
@@ -85,10 +102,22 @@ function render() {
       <h2 id="pdpName">${esc(p.name)}</h2>
       <p class="pdp__price"><span>${priceHtml(p)}</span>${currentCurrency() === 'JMD' ? ' <span class="mono u-smoke">JMD</span>' : ''}</p>
       ${p.sale ? `<p class="pdp__sale mono">−${p.sale.percent}% off until ${esc(new Date(p.sale.endsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</p>` : ''}
+      ${p.description ? `<p class="pdp__desc">${esc(p.description)}</p>` : ''}
 
 ${picks.map(optionsHtml).join('')}
 
       <button type="button" class="btn btn--solid pdp__add" id="pdpAdd"></button>
+      <div class="pdp__notify" id="pdpNotify" hidden>
+        <p class="mono" id="pdpNotifyLabel"></p>
+        <form novalidate>
+          <label for="pdpNotifyEmail" class="sr-only">Email</label>
+          <input id="pdpNotifyEmail" type="email" placeholder="you@email.com" autocomplete="email" required>
+          <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button type="submit">Notify me</button>
+        </form>
+        <p class="note mono" id="pdpNotifyNote" aria-live="polite"></p>
+      </div>
+${setHtml()}
 
       <dl class="pdp__facts">
         ${p.fabric ? `<div><dt class="mono">Fabric</dt><dd>${esc(p.fabric)}</dd></div>` : ''}
@@ -107,7 +136,20 @@ function sync() {
   picks.forEach((x, k) => {
     body.querySelector(`[data-color="${k}"]`).textContent = x.color;
     body.querySelector(`[data-size="${k}"]`).textContent = x.size;
+    const left = x.size && x.part.lowStock?.[`${x.color}|${x.size}`];
+    const low = body.querySelector(`[data-low="${k}"]`);
+    low.hidden = !left;
+    low.textContent = left ? `Only ${left} left in ${x.color}, size ${x.size}` : '';
   });
+  const want = wanted();
+  const notify = body.querySelector('#pdpNotify');
+  if (!want) notify.hidden = true;
+  else if (notify.hidden || notify.dataset.for !== `${want.part.id}|${want.color}|${want.size}`) {
+    notify.hidden = false;
+    notify.dataset.for = `${want.part.id}|${want.color}|${want.size}`;
+    body.querySelector('#pdpNotifyLabel').textContent = `${want.part.name} in ${want.color}, size ${want.size} is sold out. Get one email when it's back.`;
+    body.querySelector('#pdpNotifyNote').textContent = '';
+  }
   body.querySelectorAll('.size').forEach(l => l.classList.toggle('is-out', taken(Number(l.dataset.piece), l.querySelector('input').value)));
 }
 
@@ -122,7 +164,33 @@ function onChange(e) {
   sync();
 }
 
+async function onSubmit(e) {
+  e.preventDefault();
+  const want = wanted();
+  const form = e.target, note = body.querySelector('#pdpNotifyNote'), button = form.querySelector('button');
+  const email = form.querySelector('[type=email]').value.trim();
+  if (!want || button.disabled) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { note.textContent = 'Enter a valid email address.'; return; }
+  button.disabled = true;
+  note.textContent = 'Saving…';
+  try {
+    await api('POST', '/api/restock-alerts', { email, id: want.part.id, color: want.color, size: want.size, company: form.elements.company.value });
+    form.reset();
+    note.textContent = "Done. We'll email you once when it's back.";
+  } catch (err) {
+    note.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function onClick(e) {
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    e.preventDefault();
+    openProduct(open.dataset.open);
+    return;
+  }
   const era = e.target.closest('.pdp__era');
   if (era) {
     e.preventDefault();
@@ -166,6 +234,7 @@ export function initProductView() {
   body = document.getElementById('pdpBody');
   body.addEventListener('change', onChange);
   body.addEventListener('click', onClick);
+  body.addEventListener('submit', onSubmit);
   document.getElementById('pdpClose').addEventListener('click', () => dialog.close());
   onCurrencyChange(() => { if (dialog.open && p) render(); });
   dialog.addEventListener('click', e => {

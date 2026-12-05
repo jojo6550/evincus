@@ -7,7 +7,7 @@ import { WIPAY, payOrder } from './helpers/pay.mjs';
 import { scrubOrders, PERSONAL_FIELDS } from '../server/lib/retention.js';
 
 const SHIRT = 'alpha-tee|Black, white print|S';
-const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 8437 });
+const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 7336 });
 const keys = (env, prefix) => [...env.ORDERS.store.keys()].filter(k => k.startsWith(prefix));
 const order = (env, id) => JSON.parse(env.ORDERS.store.get(`order:${id}`).value);
 
@@ -27,7 +27,7 @@ const refund = async (env, cookie, id, { qty = 1, amountCents = 3000, opId = cry
 test('a paid order carries taxCents and feeCents under those names', async () => {
   const { env, id } = await paidOrder();
   const o = order(env, id);
-  assert.deepEqual([o.taxCents, o.feeCents], [1050, 389]);
+  assert.deepEqual([o.taxCents, o.feeCents], [0, 338]);
   assert.equal('gct' in o || 'fee' in o, false);
 });
 
@@ -59,6 +59,6 @@ test('scrubbing after 2 years removes the person and keeps the paid: and refund:
   assert.equal(await scrubOrders(env, new Date(NOW + 731 * 86400000)), 1);
   const o = order(env, id);
   for (const f of PERSONAL_FIELDS) assert.equal(f in o, false, f);
-  assert.equal(o.totalCents, 8437);
+  assert.equal(o.totalCents, 7336);
   assert.deepEqual({ paid: keys(env, 'paid:'), refund: keys(env, 'refund:') }, before);
 });

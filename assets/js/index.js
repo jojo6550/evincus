@@ -22,14 +22,14 @@ document.getElementById('total').textContent = PRODUCTS.length;
 document.getElementById('pieces').textContent = PRODUCTS.length;
 grid.innerHTML = PRODUCTS.map(p => {
   const imgs = imagesFor(p, p.colors[0]?.name) || []; // a set has no colours of its own: its pieces' photos
-  const [front, back] = [imgs[0], imgs[1] || imgs[0]];
+  const [front, back] = imgs;
   const tag = !p.buyable && isLive() ? [p.soldOut ? 'Sold out' : 'Ended'] : p.sale ? [saleTag(p), true] : TAGS[p.id];
   const colors = p.parts ? `${p.parts.length}-piece set` : p.colors.length > 1 ? p.colors.length + ' colors' : p.colors[0].name;
   return `<a class="card" href="/products/${esc(p.id)}" data-product="${esc(p.id)}" data-era="${esc(p.era)}">
     <div class="card__img">
       ${tag ? `<span class="tag ${tag[1] ? 'tag--hot ' : ''}mono">${esc(tag[0])}</span>` : ''}
       <img ${imageAttrs(front)} alt="${esc(p.name)}" loading="lazy">
-      <img class="alt" ${imageAttrs(back)} alt="" loading="lazy">
+      ${back ? `<img class="alt" ${imageAttrs(back)} alt="" loading="lazy">` : ''}
     </div>
     <div class="card__meta"><h3>${esc(p.name)}</h3><span class="price" data-price="${esc(p.id)}">${priceHtml(p)}</span><span class="mono">${esc(eraName(p.era))} · ${esc(colors)}<span data-base> · JMD</span></span></div>
   </a>`;
@@ -64,7 +64,7 @@ document.getElementById('teasers').innerHTML = ERAS.filter(e => e.status === 'up
       <span class="mono u-hazard">Coming soon</span>
       <h3>${esc(e.name)}</h3>
       ${e.tagline ? `<p>${esc(e.tagline)}</p>` : ''}
-      <p class="mono u-smoke">Drops ${esc(when)}. Follow <a href="https://www.instagram.com/evincus.sw/" target="_blank" rel="noopener">@evincus.sw</a> to catch it first.</p>
+      <p class="mono u-smoke">Drops ${esc(when)}. <a href="#signup">Get the drop email</a> or follow <a href="https://www.instagram.com/evincus.sw/" target="_blank" rel="noopener">@evincus.sw</a> to catch it first.</p>
     </div>
   </article>`;
 }).join('');
@@ -93,4 +93,15 @@ fromHash();
 window.addEventListener('hashchange', fromHash);
 // order.html's "Back to cart" after a payment that didn't go through.
 if (location.hash === '#cart') { history.replaceState(null, '', location.pathname); openBag(); }
+// The cart reminder email's link carries its cart ([[id, colour, size, qty]]), so it reopens on any device.
+const shared = new URLSearchParams(location.search).get('bag');
+if (shared) {
+  try {
+    for (const [id, color, size, qty] of JSON.parse(shared)) {
+      if (typeof id === 'string' && typeof color === 'string' && typeof size === 'string' && !cart.rawItems().some(i => i.key === `${id}|${color}|${size}`)) cart.add(id, color, size, qty);
+    }
+  } catch { /* a mangled link restores nothing */ }
+  history.replaceState(null, '', '/');
+  openBag();
+}
 initSignup();

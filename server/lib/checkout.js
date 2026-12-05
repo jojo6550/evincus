@@ -55,6 +55,6 @@ export async function buildOrder(env, id, q, { customer, fulfillment, address, n
     subtotalCents: q.subtotalCents, taxCents: q.taxCents, feeCents: q.feeCents, taxBps: q.tax.bps, feeBps: q.fee.bps, totalCents: q.totalCents,
     fulfillment,
     pii: await seal(env, { customer, address, notes }),
-    email: { customer: 'pending', owner: 'daily-summary', attempts: 0 },
+    email: { customer: 'pending', attempts: 0 },
   };
 }

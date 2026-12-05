@@ -53,7 +53,7 @@ const pct = bps => `${bps / 100}%`;
 // amount WiPay charges; other rows follow the chosen currency.
 export const breakdownHtml = q => `
     ${row('Subtotal', formatPrice(q.subtotalCents))}
-    ${row(`${esc(q.tax.label)} (${pct(q.tax.bps)})`, formatPrice(q.taxCents))}
+    ${q.taxCents ? row(`${esc(q.tax.label)} (${pct(q.tax.bps)})`, formatPrice(q.taxCents)) : ''}
     ${row(`${esc(q.fee.label)} (${pct(q.fee.bps)}, non-refundable)`, formatPrice(q.feeCents))}
     ${row('Total', `${money(q.totalCents)} <small class="mono">JMD</small>`, ' sum__total')}
     ${currentCurrency() === 'JMD' ? '' : `<p class="sum__est mono">${formatPrice(q.totalCents)}. Your bank sets the final rate.</p>`}`;

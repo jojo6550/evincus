@@ -17,6 +17,7 @@ export const products = [
     category: "outerwear",
     priceCents: 1000000,
     fabric: "Unisex, 64% cotton / 36% polyester, 365 g/m² (10.8 oz/yd²)",
+    description: "Heavy, mostly cotton track jacket that feels soft and holds its shape. Cut to fit everyone. Pairs with the Reflection Track Pants.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -43,6 +44,7 @@ export const products = [
     category: "bottoms",
     priceCents: 1000000,
     fabric: "Unisex, 64% cotton / 36% polyester, 365 g/m² (10.8 oz/yd²)",
+    description: "The same heavy, mostly cotton fabric as the track jacket. Soft, warm and made to wear as a set.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {

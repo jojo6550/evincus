@@ -17,6 +17,7 @@ export const products = [
     category: "tees",
     priceCents: 600000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
+    description: "A thick, heavyweight cotton tee with a loose, oversized fit. Solid enough that it isn't see-through and keeps its shape.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -39,6 +40,7 @@ export const products = [
     category: "tees",
     priceCents: 550000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
+    description: "A thick, heavyweight cotton tee with a loose, oversized fit. Solid enough that it isn't see-through and keeps its shape.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -61,6 +63,7 @@ export const products = [
     category: "tees",
     priceCents: 550000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
+    description: "A thick, heavyweight cotton tee with a loose, oversized fit. Solid enough that it isn't see-through and keeps its shape.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {

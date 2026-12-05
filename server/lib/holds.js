@@ -6,6 +6,7 @@ import { stockKey, stockDoc, adjKey } from './stock.js';
 import { linePieces } from '../../data/catalog.js';
 import { walkDays } from './retention.js';
 import { alert } from './alerts.js';
+import { recoverKey, RECOVER_DELAY_MS, RECOVER_TTL } from './recovery.js';
 
 const ROUNDS = 5;
 const pause = () => new Promise(r => setTimeout(r, 5 + Math.random() * 20));
@@ -22,7 +23,7 @@ async function stockEntries(env, pieces) {
 
 // One commit: the order (version-checked) and its stock documents, each line's committed moved by `sign * qty`.
 // `fits(line, doc)` may refuse a line (re-hold with no units left). -> true committed, false lost a race, null refused.
-async function moveStock(env, { cur, version, record, sign, reason, now, opId, fits = () => true, deletes = [] }) {
+async function moveStock(env, { cur, version, record, sign, reason, now, opId, fits = () => true, puts = [], deletes = [] }) {
   const pieces = cur.lines.flatMap(linePieces); // a set line moves each piece
   const entries = await stockEntries(env, pieces);
   const docs = new Map([...entries].map(([pid, e]) => [pid, JSON.parse(e.value ?? '{}')]));
@@ -38,7 +39,7 @@ async function moveStock(env, { cur, version, record, sign, reason, now, opId, f
   }
   const ok = await env.ORDERS.commit({
     checks: [{ key: orderKey(cur.id), version }, ...[...entries].map(([pid, e]) => ({ key: stockKey(pid), version: e.version }))],
-    puts: [...orderPuts(record), ...[...docs].map(([pid, doc]) => ({ key: stockKey(pid), value: stockDoc(doc) })), ...adjs],
+    puts: [...orderPuts(record), ...[...docs].map(([pid, doc]) => ({ key: stockKey(pid), value: stockDoc(doc) })), ...adjs, ...puts],
     deletes,
   });
   if (ok) bumpOrders();
@@ -74,7 +75,9 @@ export async function releaseHold(env, orderId, { now, key } = {}) {
     const { holdUntil, ...rest } = cur;
     const record = { ...rest, stockCommitted: false, events: [...(cur.events ?? []), { at: now.toISOString(), type: 'hold-released', by: null }] };
     const deletes = [holdKey(Date.parse(holdUntil), orderId), ...(key ? [key] : [])];
-    if (await moveStock(env, { cur, version, record, sign: -1, reason: 'hold-released', now, opId: `hold-${orderId}`, deletes })) return 'released';
+    // Queued with the release, so it happens once; an unreturned attempt may have been charged, so it gets none.
+    const puts = cur.unreturned || cur.paymentStatus !== 'UNPAID' ? [] : [{ key: recoverKey(Date.parse(cur.placedAt) + RECOVER_DELAY_MS, orderId), value: '', opts: { expirationTtl: RECOVER_TTL } }];
+    if (await moveStock(env, { cur, version, record, sign: -1, reason: 'hold-released', now, opId: `hold-${orderId}`, puts, deletes })) return 'released';
   }
   return 'not-expired'; // kept racing: the next run tries again
 }

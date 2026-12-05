@@ -1,18 +1,25 @@
-import { sendEmail } from './email.js';
+import { sendEmail, ownerEmails } from './email.js';
 import { alert } from './alerts.js';
-import { findOrder, changeOrder, retryKey, revealOrder } from './orders.js';
+import { findOrder, changeOrder, retryKey, revealOrder, recordRows } from './orders.js';
 import { receiptEmail } from '../emails/receipt.js';
+import { layout, table, money } from '../emails/html.js';
 import { siteUrl } from './newsletter.js';
 
 export const BACKOFF_MINUTES = [15, 30, 60, 120, 240];
 const MIN = 60_000;
 
-// Sends the receipt if it isn't sent yet and updates record.email (callers store only that field, never the whole record). True once it is sent. The owner gets the daily summary.
+const ownerOrderEmail = r => ({
+  subject: `[Evincus] New order ${r.id}: ${money(r.totalCents)} JMD`,
+  html: layout(`New order ${r.id}`, table(recordRows(r))),
+});
+
+// Sends the receipt and a copy to each owner if not sent yet, and updates record.email (callers store only that field, never the whole record). True once all are sent.
 export async function deliverOrderEmails(c, record) {
   const attempt = record.email.attempts + 1;
   const shown = await revealOrder(c.env, record);
   const jobs = [
     ['customer', shown.customer.email, () => receiptEmail(shown, siteUrl(c.env))],
+    ...ownerEmails(c.env).map(to => [`owner:${to}`, to, () => ownerOrderEmail(shown)]),
   ];
   for (const [recipient, to, build] of jobs) {
     if (record.email[recipient] === 'sent') continue;
@@ -26,7 +33,7 @@ export async function deliverOrderEmails(c, record) {
     }
   }
   record.email.attempts = attempt;
-  return record.email.customer === 'sent';
+  return jobs.every(([recipient]) => record.email[recipient] === 'sent');
 }
 
 // First delivery, right after the order is placed.
