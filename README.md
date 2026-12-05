@@ -87,7 +87,6 @@ subscriber with whatever changed since the last one: drops that went live, sales
 | Send hour, or off | `NEWSLETTER_HOUR` (`10` = 10:00, blank = off) |
 | Link signing key | `NEWSLETTER_KEY` secret |
 | Links and images | `SITE_URL` (the public site) |
-| One-click unsubscribe in Gmail/Apple Mail | `API_URL` (the public site too: the API is same-origin) |
 | Postal address in the footer (required for marketing email in many countries) | `POSTAL_ADDRESS` |
 
 Emails go through Resend (`RESEND_API_KEY`, `EMAIL_FROM`) in batches of 100. Each batch has a fixed idempotency key,
@@ -120,15 +119,14 @@ deploys itself once a `dev` push passes CI (`autoDeployTrigger: checksPass`): `K
 ### First deploy checklist (Render)
 
 Render hosts everything: the app, the KV disk, the `evincus.shop` domain and its TLS, and the deploys. Email is the
-only outside service (Resend). `render.yaml` sets every fixed value, including `SITE_URL` and `API_URL`
+only outside service (Resend). `render.yaml` sets every fixed value, including `SITE_URL`
 (`https://evincus.shop`). The API is same-origin, so `ALLOWED_ORIGINS` stays unset.
 
 1. Render, New, **Blueprint**, pick this repo. It creates the service, disk and domain, and asks once for:
 
    | Variable | Value |
    | --- | --- |
-   | `OWNER_EMAIL` | where order summaries and alerts go |
-   | `OWNER_EMAILS` | optional comma-separated list: every address gets each new order, the daily summary and alerts. Overrides `OWNER_EMAIL` |
+   | `OWNER_EMAILS` | comma-separated list: every address gets each new order, the daily summary and alerts |
    | `POSTAL_ADDRESS` | printed in newsletter footers |
    | Secrets: `RESEND_API_KEY`, `NEWSLETTER_KEY`, `ADMIN_TOKEN` | Use the provider-issued Resend key and distinct random values of at least 32 characters for the other two. `ADMIN_TOKEN` also goes in your local `.env` for `npm run discount` |
    | `CUSTOMER_DATA_KEY` | 32 random bytes, base64: `node -e "console.log(crypto.randomBytes(32).toString('base64'))"`. Seals customer details in KV; production will not start without it |
@@ -213,7 +211,7 @@ after 08:00 and retries failed deliveries with stable Resend idempotency keys an
 Completed summary markers prevent subsequent sends. A saved cursor catches up after missed cron days.
 Customer confirmations use the existing bounded backoff.
 
-Configure `OWNER_EMAIL`, `EMAIL_FROM` and the `RESEND_API_KEY` secret, and verify the sending domain in Resend
+Configure `OWNER_EMAILS`, `EMAIL_FROM` and the `RESEND_API_KEY` secret, and verify the sending domain in Resend
 before deployment. Use a separate test recipient for previews so test orders do not enter the production mailbox.
 No real email delivery is verified by the automated tests.
 
@@ -227,7 +225,7 @@ Run `npm run optimize:images` after adding photos. Responsive versions preserve 
 
 - **Logs:** Render dashboard, service `evincus`, Logs. Every line is JSON with `event`, `reqId` and `route`.
   Errors shown to shoppers include the request id.
-- **Alerts:** emailed to `OWNER_EMAIL` for undelivered receipts and unhandled errors. At most one per event
+- **Alerts:** emailed to `OWNER_EMAILS` for undelivered receipts and unhandled errors. At most one per event
   type per hour.
 - **Uptime (set up once by hand):** create a free UptimeRobot or Better Stack **keyword (GET) monitor** for
   `<live URL>/api/health` that expects `"ok":true`. Do not use a plain

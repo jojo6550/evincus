@@ -163,7 +163,7 @@ test('after the send hour, a new drop emails every active subscriber once with t
   assert.ok(sent.every(e => !e.html.includes(UNSUB)));
   const mine = sent.find(e => e.to[0] === 'a@example.com');
   assert.equal(linkFrom(mine.html).id, a);
-  assert.match(mine.headers['List-Unsubscribe'], /newsletter?\?a=unsubscribe/);
+  assert.match(mine.headers['List-Unsubscribe'], /api\/newsletter\/unsubscribe\?id=/);
   assert.match(mine.html, /https:\/\/img\.test\/f\.png/);
   assert.equal(env.ORDERS.store.get(`nl-done:2026-10-10`).value, 'sent');
 
@@ -185,9 +185,9 @@ test('without injected data the cron emails the KV catalog, stock applied, photo
   assert.match(e.html, /src="https:\/\/evincus\.shop\/media\/[0-9a-f]{24}-960\.webp"/);
 });
 
-test('one-click headers are added when API_URL is set', async () => {
+test('one-click unsubscribe headers use the site URL', async () => {
   const up = fakeUpstreams();
-  const env = nlEnv({ API_URL: 'https://api.evincus.test/' });
+  const env = nlEnv({ SITE_URL: 'https://api.evincus.test/' });
   await addSubscriber(env, 'a@example.com');
   await env.ORDERS.put('nl-last', iso(DROP - DAY));
   await cron(env, DROP + HOUR);

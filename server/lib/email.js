@@ -2,8 +2,6 @@
 async function post(env, path, payload, idempotencyKey) {
   if (env.EMAIL_DISABLED === 'true') throw new Error('Email disabled in this environment');
   if (!env.RESEND_API_KEY) throw new Error('RESEND_API_KEY not set');
-  const recipients = path === '/emails/batch' ? payload.flatMap(e => e.to) : payload.to;
-  if (env.EMAIL_TEST_RECIPIENT && recipients.some(to => to !== env.EMAIL_TEST_RECIPIENT)) throw new Error('Recipient blocked in test environment');
   const res = await fetch(`https://api.resend.com${path}`, {
     method: 'POST',
     headers: {
@@ -29,5 +27,5 @@ export async function sendBatch(env, emails, idempotencyKey) {
   await post(env, '/emails/batch', emails.map(e => ({ from: env.EMAIL_FROM, to: [e.to], subject: e.subject, html: e.html, ...(e.headers && { headers: e.headers }) })), idempotencyKey);
 }
 
-// Comma-separated OWNER_EMAILS, falling back to the single OWNER_EMAIL.
-export const ownerEmails = env => [...new Set((env.OWNER_EMAILS || env.OWNER_EMAIL || '').split(',').map(e => e.trim()).filter(Boolean))];
+// Comma-separated OWNER_EMAILS.
+export const ownerEmails = env => [...new Set((env.OWNER_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean))];

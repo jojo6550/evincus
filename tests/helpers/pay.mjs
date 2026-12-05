@@ -4,7 +4,7 @@ import { call } from './fake-env.mjs';
 import { NOW } from './fixture.mjs';
 import { formatTotal } from '../../server/lib/wipay.js';
 
-export const WIPAY = { WIPAY_ACCOUNT_NUMBER: '1234567890', WIPAY_API_KEY: '123', WIPAY_ENVIRONMENT: 'sandbox', API_URL: 'https://api.test' };
+export const WIPAY = { WIPAY_ACCOUNT_NUMBER: '1234567890', WIPAY_API_KEY: '123', WIPAY_ENVIRONMENT: 'sandbox', SITE_URL: 'https://api.test' };
 
 // Needs fakeUpstreams() (its WiPay host) and an env with WIPAY. -> the transaction ID.
 export async function payOrder(env, id, { clock = () => NOW } = {}) {
