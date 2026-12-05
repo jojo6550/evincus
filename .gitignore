@@ -12,3 +12,4 @@ node_modules/
 .verification/
 .audit-result.json
 .test-results.txt
+scripts/set-stock.mjs
