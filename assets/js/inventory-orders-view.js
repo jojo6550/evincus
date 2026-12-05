@@ -110,7 +110,7 @@ function totalsHtml(pg) {
   const missing = o.lines.length - costed.length;
   return `<div class="tot">
     ${row('Subtotal', money(o.subtotalCents))}
-    ${o.taxCents != null ? row('GCT', money(o.taxCents)) : ''}
+    ${o.taxCents ? row('GCT', money(o.taxCents)) : ''}
     ${o.feeCents != null ? row('Processing fee', money(o.feeCents)) : ''}
     ${row(o.payment ? 'Total charged' : 'Total', `${money(o.totalCents)} JMD`, 'tot__g')}
     ${o.refundedCents ? row('Refunded', money(-o.refundedCents), 'tot__m') : ''}

@@ -10,7 +10,7 @@ import { orderAction, UNPAID_TTL, UNRETURNED_MS } from '../server/lib/orders.js'
 import { orderSummary } from '../server/lib/order-flow.js';
 import { formatTotal } from '../server/lib/wipay.js';
 const SHIRT = 'alpha-tee|Black, white print|S';
-const body = (qty = 2) => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: qty === 2 ? 8437 : 4218 });
+const body = (qty = 2) => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: qty === 2 ? 7336 : 3668 });
 const place = (env, b, clock = () => NOW) => call('POST', '/api/orders', { body: b, env, clock });
 const order = (env, id) => JSON.parse(env.ORDERS.store.get(`order:${id}`).value);
 const holds = env => [...env.ORDERS.store.keys()].filter(k => k.startsWith('hold:'));
@@ -57,7 +57,7 @@ const at = ms => new Date(ms);
 const quiet = { info() {}, warn() {}, error() {} };
 const cron = (env, now) => ({ env, now: at(now), log: quiet, reqId: 'cron-test', waitUntil() {}, deadline: Date.now() + 30000 });
 const adjsFor = (env, id) => [...env.ORDERS.store].filter(([k, v]) => k.startsWith('adj:') && JSON.parse(v.value).orderId === id).map(([, v]) => JSON.parse(v.value));
-const ownerMails = up => up.emails.filter(e => e.to[0] === 'owner@evincus.shop');
+const ownerMails = up => up.emails.filter(e => e.to[0] === 'owner@evincus.shop' && !e.subject.startsWith('[Evincus] New order'));
 async function setupHeld({ onHand = 10, clock = NOW } = {}) {
   const up = fakeUpstreams();
   const env = makeEnv(WIPAY); putStock(env, SHIRT, onHand, 0);

@@ -1,5 +1,6 @@
 // Changing a rate is a commit, not a setting. Shared by the site and the API.
-export const TAX = { label: 'GCT', bps: 1500 };
+// Prices already include GCT, so nothing is added at checkout. Kept at 0 (not removed) so old orders and refunds still read.
+export const TAX = { label: 'GCT', bps: 0 };
 // WiPay Basic Free plan: 4.20% plus 15% GCT on the fee. A paid plan (3.80%) would be 437.
 export const PROCESSING_FEE = { label: 'Processing fee', bps: 483 };
 

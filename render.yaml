@@ -45,6 +45,8 @@ services:
       # Asked for once when the Blueprint is created.
       - key: OWNER_EMAIL
         sync: false
+      - key: OWNER_EMAILS
+        sync: false
       - key: POSTAL_ADDRESS
         sync: false
       - key: RESEND_API_KEY
@@ -106,6 +108,8 @@ services:
         sync: false
       # Test inbox: dev must never email the real owner mailbox or subscribers.
       - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_EMAILS
         sync: false
       - key: POSTAL_ADDRESS
         sync: false

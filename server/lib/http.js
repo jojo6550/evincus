@@ -26,6 +26,7 @@ export const MESSAGES = {
   'too-many-products': 'A cart can hold up to 8 different pieces per checkout. Remove some, then check out.',
   'invalid-order': "That order reference isn't valid. Start checkout again from your cart.",
   'invalid-email': 'Enter a valid email address, like you@email.com.',
+  'not-sold-out': "That size is in stock now. Add it to your cart.",
   'newsletter-link': 'That link has expired or is incomplete. Sign up again from the bottom of the store page.',
   'invalid-beacon': 'That report was not in the expected format.',
   'bag-changed': 'Some items in your cart changed. Check your cart, then check out again.',

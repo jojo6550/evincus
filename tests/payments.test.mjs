@@ -10,7 +10,7 @@ import { ORDER_TTL } from '../server/lib/orders.js';
 
 const SHIRT = 'alpha-tee|Black, white print|S';
 const WIPAY = { WIPAY_ACCOUNT_NUMBER: '1234567890', WIPAY_API_KEY: '123', WIPAY_ENVIRONMENT: 'sandbox', API_URL: 'https://api.test' };
-const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, notes: 'call first', expectedTotalCents: 8437 });
+const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, notes: 'call first', expectedTotalCents: 7336 });
 const withTee = over => applyStock({ ...FIXTURE, products: FIXTURE.products.map(p => (p.id === 'alpha-tee' ? { ...p, ...over } : p)) }, fixtureStock());
 const at = ms => () => ms;
 
@@ -64,9 +64,9 @@ test('pay twice within 150 s gives one WiPay session and one attempt; the hold i
   assert.equal(env.ORDERS.store.get(`order:${id}`).opts.expirationTtl, undefined);
   assert.equal(env.ORDERS.store.get(`day:2026-10-03:${id}`).opts.expirationTtl, undefined);
   assert.deepEqual(keysOf(env, 'awaiting:'), [`awaiting:2026-10-03:${id}`]);
-  assert.deepEqual(attempt(env, aid), { orderId: id, totalCents: 8437, currency: 'JMD', url: a.json.url, wipayTransactionId: txnFor(aid), createdAt: new Date(NOW).toISOString(), state: 'open' });
+  assert.deepEqual(attempt(env, aid), { orderId: id, totalCents: 7336, currency: 'JMD', url: a.json.url, wipayTransactionId: txnFor(aid), createdAt: new Date(NOW).toISOString(), state: 'open' });
   const sent = up.wipay[0].body;
-  assert.equal(sent.total, '84.37');
+  assert.equal(sent.total, '73.36');
   assert.equal(sent.response_url, 'https://api.test/api/payments/wipay/return');
   assert.equal(sent.email, 'ann@example.com');
 });
@@ -106,7 +106,7 @@ test('a sale between place and pay changes nothing: WiPay gets the stored total'
   const { up, env, id } = await setup();
   await pay(env, id, { data: withTee({ priceCents: 999 }) });
   assert.equal(up.wipay[0].body.total, formatTotal(order(env, id).totalCents));
-  assert.equal(up.wipay[0].body.total, '84.37');
+  assert.equal(up.wipay[0].body.total, '73.36');
 });
 
 test('pay on an unknown order is 404; on a paid order no WiPay call', async () => {
@@ -128,7 +128,7 @@ test('a successful return marks the order paid once, releases the hold key, keep
   assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   const o = order(env, id);
   assert.deepEqual([o.status, o.paymentStatus], ['PLACED', 'PAID']);
-  assert.deepEqual(o.payment, { provider: 'wipay', transactionId: txnFor(aid), paidAt: new Date(NOW).toISOString(), chargedTotal: '84.37', currency: 'JMD' });
+  assert.deepEqual(o.payment, { provider: 'wipay', transactionId: txnFor(aid), paidAt: new Date(NOW).toISOString(), chargedTotal: '73.36', currency: 'JMD' });
   assert.equal(o.holdUntil, undefined);
   assert.equal(o.stockCommitted, true);
   assert.equal(o.events.at(-1).type, 'paid');
@@ -142,7 +142,7 @@ test('a successful return marks the order paid once, releases the hold key, keep
   assert.equal(meta.payment, 'PAID');
   assert.equal(meta.paidAt, new Date(NOW).toISOString());
   assert.deepEqual(keysOf(env, 'paid:'), [`paid:2026-10-03:${id}`]);
-  assert.deepEqual(env.ORDERS.store.get(`paid:2026-10-03:${id}`).opts.metadata, { totalCents: 8437, taxCents: 1050, feeCents: 389, paidAt: new Date(NOW).toISOString() });
+  assert.deepEqual(env.ORDERS.store.get(`paid:2026-10-03:${id}`).opts.metadata, { totalCents: 7336, taxCents: 0, feeCents: 338, paidAt: new Date(NOW).toISOString() });
   assert.equal(attempt(env, aid).state, 'paid');
   const receipts = up.emails.filter(e => e.to[0] === 'ann@example.com');
   assert.equal(receipts.length, 1);
@@ -195,7 +195,7 @@ test('two different successful transactions: paid by the first, the second recor
   assert.equal(location(r), `/order?order=${id}&checkout=paid`);
   assert.equal(order(env, id).payment.transactionId, txnFor(first));
   assert.deepEqual(JSON.parse(env.ORDERS.store.get(`wipay-txn:${txnFor(second)}`).value), { orderId: id, attemptId: second, duplicate: true });
-  const alerts = up.emails.filter(e => e.to[0] === 'owner@evincus.shop');
+  const alerts = up.emails.filter(e => e.to[0] === 'owner@evincus.shop' && !e.subject.startsWith('[Evincus] New order'));
   assert.equal(alerts.length, 1);
   assert.ok(alerts[0].html.includes(txnFor(first)) && alerts[0].html.includes(txnFor(second)));
   assert.equal(keysOf(env, 'paid:').length, 1);
@@ -272,7 +272,7 @@ test('return and status work in maintenance; pay does not', async () => {
 test('status shows the seven public fields and nothing personal; unknown is 404', async () => {
   const { up, env, id } = await setup();
   const s0 = await call('GET', `/api/orders/${id}/status`, { env });
-  assert.deepEqual(s0.json, { id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', totalCents: 8437, paidAt: null, transactionId: null, fulfillmentType: 'pickup' });
+  assert.deepEqual(s0.json, { id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', totalCents: 7336, paidAt: null, transactionId: null, fulfillmentType: 'pickup' });
   await pay(env, id);
   await back(env, returnUrl(env, lastAttemptId(up)));
   const s = await call('GET', `/api/orders/${id}/status`, { env });

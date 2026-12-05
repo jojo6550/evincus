@@ -17,6 +17,7 @@ export const products = [
     category: "outerwear",
     priceCents: 1000000,
     fabric: "Unisex, 51% polyester / 49% cotton fleece, 360 g/m² (10.6 oz/yd²)",
+    description: "Heavy, soft fleece that keeps you warm without feeling stiff. Full zip, cut to fit everyone. Pairs with the Catastrophe Sweatpants.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -39,6 +40,7 @@ export const products = [
     category: "bottoms",
     priceCents: 1000000,
     fabric: "Unisex, 51% polyester / 49% cotton fleece, 360 g/m² (10.6 oz/yd²), straight leg with drawstring",
+    description: "The same heavy fleece as the zip hoodie, with a straight leg and a drawstring waist. Warm and easy to live in.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -61,6 +63,7 @@ export const products = [
     category: "tees",
     priceCents: 600000,
     fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
+    description: "A thick, heavyweight cotton tee with a loose, oversized fit. Solid enough that it isn't see-through and keeps its shape.",
     sizes: ["S", "M", "L", "XL", "2XL"],
     colors: [
       {
@@ -92,6 +95,7 @@ export const products = [
     category: "tees",
     priceCents: 650000,
     fabric: "Oversized cropped boxy fit, 100% cotton, 300 g/m² (8.8 oz/yd²), distressed finish",
+    description: "Heavyweight cotton cut short and boxy, with a worn-in, distressed finish. Sits loose on the body and ends at the waist.",
     sizes: ["S", "M", "L", "XL"],
     colors: [
       {

@@ -18,7 +18,7 @@ if (right < left) throw new Error('The logo is fully transparent');
 const logo = await sharp(data, { raw: info }).extract({ left, top, width: right - left + 1, height: bottom - top + 1 }).png().toBuffer();
 // The artwork is white "EV" letters behind near-black smoke. On the near-black brand the smoke would vanish, so the
 // shades are stretched: the darkest ink becomes smoke grey, white stays white, and anti-aliased edges fall between.
-const SMOKE = 0x8c;
+const SMOKE = 0x1c;
 const ink = await sharp(logo).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const lum = i => 0.2126 * ink.data[i] + 0.7152 * ink.data[i + 1] + 0.0722 * ink.data[i + 2];
 let darkest = 255;

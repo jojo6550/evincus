@@ -9,7 +9,7 @@ import { createLogger } from '../server/lib/log.js';
 const MIN = 60_000;
 const item = { id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 };
 
-const order = () => ({ checkoutToken: crypto.randomUUID(), items: [item], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 8437 });
+const order = () => ({ checkoutToken: crypto.randomUUID(), items: [item], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 7336 });
 // Places an order, then sends its receipt as a confirmed payment does.
 const buy = async env => {
   const id = (await call('POST', '/api/orders', { body: order(), env })).json.id;
@@ -30,11 +30,11 @@ const retryState = (env, id) => {
   return v && JSON.parse(v.value);
 };
 
-test('the receipt goes to the customer and the owner waits for the daily summary', async () => {
+test('the receipt goes to the customer and a copy of the order to each owner', async () => {
   const up = fakeUpstreams();
   const env = makeEnv();
   const id = await buy(env);
-  assert.equal(up.emails.length, 1);
+  assert.equal(up.emails.length, 2);
   const customer = up.emails[0];
   assert.equal(customer.to[0], 'ann@example.com');
   assert.equal(customer.subject, `Your Evincus order ${id}`);
@@ -42,7 +42,11 @@ test('the receipt goes to the customer and the owner waits for the daily summary
   assert.ok(customer.html.includes('Alpha &lt;Tee&gt;'));
   assert.ok(!customer.html.includes('<Tee>'));
   assert.ok(customer.html.includes('$69.98'));
-  assert.deepEqual(record(env, id).email, { customer: 'sent', owner: 'daily-summary', attempts: 1 });
+  const owner = up.emails[1];
+  assert.equal(owner.to[0], 'owner@evincus.shop');
+  assert.equal(owner.subject, `[Evincus] New order ${id}: $73.36 JMD`);
+  assert.ok(owner.html.includes('ann@example.com'));
+  assert.deepEqual(record(env, id).email, { customer: 'sent', 'owner:owner@evincus.shop': 'sent', attempts: 1 });
   assert.equal(retryState(env, id), undefined);
 });
 
@@ -50,9 +54,9 @@ test('a failed receipt is queued for retry 15 minutes later', async () => {
   const up = fakeUpstreams({ resend: { fail: b => b.to[0] === 'ann@example.com' } });
   const env = makeEnv();
   const id = await buy(env);
-  assert.deepEqual(record(env, id).email, { customer: 'failed', owner: 'daily-summary', attempts: 1 });
+  assert.deepEqual(record(env, id).email, { customer: 'failed', 'owner:owner@evincus.shop': 'sent', attempts: 1 });
   assert.deepEqual(retryState(env, id), { retries: 0, nextAt: NOW + 15 * MIN });
-  assert.equal(up.emails.length, 0);
+  assert.equal(up.emails.length, 1);
 });
 
 test('cron waits until the retry is due, then resends only what failed', async () => {
@@ -61,11 +65,11 @@ test('cron waits until the retry is due, then resends only what failed', async (
   const env = makeEnv();
   const id = await buy(env);
   await cron(env, NOW + 14 * MIN);
-  assert.equal(up.emails.length, 0);
+  assert.equal(up.emails.length, 1);
   failing = false;
   await cron(env, NOW + 15 * MIN);
-  assert.deepEqual(up.emails.map(e => e.to[0]), ['ann@example.com']);
-  assert.deepEqual(record(env, id).email, { customer: 'sent', owner: 'daily-summary', attempts: 2 });
+  assert.deepEqual(up.emails.map(e => e.to[0]), ['owner@evincus.shop', 'ann@example.com']);
+  assert.deepEqual(record(env, id).email, { customer: 'sent', 'owner:owner@evincus.shop': 'sent', attempts: 2 });
   assert.equal(retryState(env, id), undefined);
 });
 

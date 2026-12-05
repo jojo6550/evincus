@@ -24,6 +24,9 @@ import { releaseExpiredHolds, sweepUnpaid, redriveLate, alertUnreturned } from '
 import { dailyOrderSummary } from './lib/digest.js';
 import { newsletter } from './lib/newsletter.js';
 import { subscribeRoute, confirmRoute, unsubscribeRoute } from './routes/newsletter.js';
+import { restockAlertRoute } from './routes/restock.js';
+import { sendRestockAlerts } from './lib/restock.js';
+import { recoverCarts } from './lib/recovery.js';
 import { getSalesRoute, putSalesRoute, listAccountsRoute, putAccountRoute, deleteAccountRoute, listErasAdminRoute, newEraRoute, uploadMediaAdminRoute, attachPhotosRoute, exportCatalogRoute, importCatalogRoute, putMediaFileRoute, skipsAdminLimit } from './routes/admin.js';
 import { loginRoute, changePasswordRoute, logoutRoute, meRoute, adjustStockRoute, listProductsRoute, getProductRoute, productHistoryRoute, saveProductRoute, listErasRoute, saveEraRoute, eraOrderRoute, uploadMediaRoute, orderActionRoute, listOrdersRoute, getOrderRoute, statsRoute, logsRoute, healthDetailRoute } from './routes/inventory.js';
 
@@ -46,6 +49,7 @@ const ROUTES = [
   ['POST', /^\/api\/newsletter\/subscribe$/, subscribeRoute],
   ['POST', /^\/api\/newsletter\/confirm$/, confirmRoute],
   ['POST', /^\/api\/newsletter\/unsubscribe$/, unsubscribeRoute],
+  ['POST', /^\/api\/restock-alerts$/, restockAlertRoute, true],
   ['GET', /^\/api\/admin\/sales$/, getSalesRoute],
   ['PUT', /^\/api\/admin\/sales$/, putSalesRoute],
   ['GET', /^\/api\/admin\/accounts$/, listAccountsRoute],
@@ -184,6 +188,11 @@ export function createApp({ data, clock = () => Date.now() } = {}) {
         await alertUnreturned(c);
         await redriveLate(c);
         await sweepUnpaid(env, c.now, { deadline: c.deadline, log });
+        await recoverCarts(c);
+      })());
+      run((async () => {
+        const [catalog, stock] = await Promise.all([data ?? liveCatalog(env), loadStock(env)]);
+        await sendRestockAlerts({ ...c, data: applyStock(catalog, stock) });
       })());
       // After every job above has settled, so the health panel's "last run" means the run finished.
       ctx.waitUntil(Promise.all(runs).then(() => env.ORDERS.put('cron:lastRun', c.now.toISOString())).catch(logFailure));
