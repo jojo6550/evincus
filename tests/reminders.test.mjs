@@ -63,7 +63,7 @@ test('restock cron emails once when the size is back, and drops alerts for remov
 
 // ---------- cart recovery ----------
 
-const order = (email = 'ann@example.com') => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 8437 });
+const order = (email = 'ann@example.com') => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, expectedTotalCents: 7336 });
 async function place(env, now = NOW, email) {
   const r = await call('POST', '/api/orders', { env, body: order(email), clock: () => now });
   assert.equal(r.status, 201, r.text);

@@ -1,4 +1,4 @@
-import { sendEmail } from './email.js';
+import { sendEmail, ownerEmails } from './email.js';
 import { findOrder, recordRows, revealOrder, ORDER_TTL } from './orders.js';
 import { esc, layout, table, money } from '../emails/html.js';
 import { seal, unseal } from './crypto.js';
@@ -71,7 +71,7 @@ export async function dailyOrderSummary(c) {
       if (part.sent) continue;
       try {
         const html = part.sealed ? await unseal(c.env, part.sealed) : part.html; // parts saved before sealing are plaintext
-        await sendEmail(c.env, { to: c.env.OWNER_EMAIL, subject: part.subject, html, idempotencyKey: `daily-orders-${job.day}-${i}` });
+        await sendEmail(c.env, { to: ownerEmails(c.env), subject: part.subject, html, idempotencyKey: `daily-orders-${job.day}-${i}` });
         part.sent = true;
         await c.env.ORDERS.put(key, JSON.stringify(job), { expirationTtl: ORDER_TTL });
         c.log.info('digest.sent', { day: job.day, part: i + 1 });

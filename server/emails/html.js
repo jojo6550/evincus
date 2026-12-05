@@ -23,7 +23,7 @@ const pct = bps => `${bps / 100}%`;
 // Subtotal, GCT, processing fee and total, from the rates stored on the order. Legacy orders have no tax or fee.
 export const chargeRows = r => [
   ['Subtotal', money(r.subtotalCents)],
-  ...(r.taxCents != null ? [[`GCT (${pct(r.taxBps)})`, money(r.taxCents)]] : []),
+  ...(r.taxCents ? [[`GCT (${pct(r.taxBps)})`, money(r.taxCents)]] : []),
   ...(r.feeCents != null ? [[`Processing fee (${pct(r.feeBps)}, non-refundable)`, money(r.feeCents)]] : []),
   ['Total', `${money(r.totalCents)} JMD`],
 ];

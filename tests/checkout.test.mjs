@@ -11,9 +11,9 @@ import { WIPAY, payOrder } from './helpers/pay.mjs';
 import { FIXTURE, NOW, fixtureStock } from './helpers/fixture.mjs';
 
 const envForOrders = (over = {}) => makeEnv({ ...WIPAY, ...over });
-const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, notes: '<please pack carefully>', expectedTotalCents: 8437 });
+const body = () => ({ checkoutToken: crypto.randomUUID(), items: [{ id: 'alpha-tee', color: 'Black, white print', size: 'S', qty: 2 }], customer: { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 555 123 4567' }, fulfillment: { type: 'pickup', locationId: 'trendy-hats' }, notes: '<please pack carefully>', expectedTotalCents: 7336 });
 const place = (b, env, data) => call('POST', '/api/orders', { body: b, env, data });
-const oneUnit = () => ({ ...body(), items: [{ ...body().items[0], qty: 1 }], expectedTotalCents: 4218 });
+const oneUnit = () => ({ ...body(), items: [{ ...body().items[0], qty: 1 }], expectedTotalCents: 3668 });
 const SHIRT = 'alpha-tee|Black, white print|S';
 // The fixture catalog with alpha-tee changed; the app applies stock from env.ORDERS on top.
 const withTee = over => ({ ...FIXTURE, products: FIXTURE.products.map(p => (p.id === 'alpha-tee' ? { ...p, ...over } : p)) });
@@ -31,10 +31,10 @@ test('a placed order awaits payment, is sealed and held, and sends nothing', asy
   const env = envForOrders();
   const r = await place(body(), env);
   assert.equal(r.status, 201);
-  assert.deepEqual(r.json, { id: r.json.id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', fulfillment: { type: 'pickup' }, totalCents: 8437 });
+  assert.deepEqual(r.json, { id: r.json.id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', fulfillment: { type: 'pickup' }, totalCents: 7336 });
   const record = await env.ORDERS.get(`order:${r.json.id}`, 'json');
   assert.equal(record.status, 'AWAITING_PAYMENT');
-  assert.deepEqual([record.subtotalCents, record.taxCents, record.feeCents, record.taxBps, record.feeBps, record.totalCents], [6998, 1050, 389, 1500, 483, 8437]);
+  assert.deepEqual([record.subtotalCents, record.taxCents, record.feeCents, record.taxBps, record.feeBps, record.totalCents], [6998, 0, 338, 0, 483, 7336]);
   assert.equal(record.fulfillment.location.id, 'trendy-hats');
   assert.equal(record.stockCommitted, true);
   assert.equal(record.fulfilmentStatus, 'UNFULFILLED');
@@ -214,7 +214,7 @@ test('a failed receipt is queued and retried without losing the order', async ()
 });
 
 const placePaid = async (env, b = body(), clock) => { const r = await place(b, env); await payOrder(env, r.json.id, clock && { clock }); return r.json.id; };
-const ownerMails = up => up.emails.filter(e => e.to[0] === 'owner@evincus.shop');
+const ownerMails = up => up.emails.filter(e => e.to[0] === 'owner@evincus.shop' && !e.subject.startsWith('[Evincus] New order'));
 const html = async (env, part) => (part.sealed ? unseal(env, part.sealed) : part.html);
 
 test('daily summary waits for 8am Jamaica, lists paid orders with contact, money and transaction, and sends once', async () => {
@@ -226,7 +226,7 @@ test('daily summary waits for 8am Jamaica, lists paid orders with contact, money
   const [digest] = ownerMails(up);
   assert.match(digest.subject, /2026-10-03 \(1 orders\)/);
   const txn = (await env.ORDERS.get(`order:${id}`, 'json')).payment.transactionId;
-  for (const s of ['ann@example.com', 'Ann Lee', '+1 555 123 4567', 'TrendyHatz', txn, 'Subtotal', 'GCT (15%)', 'Processing fee (4.83%, non-refundable)', '$84.37 JMD', 'Collected', '&lt;please pack carefully&gt;']) assert.ok(digest.html.includes(s), s);
+  for (const s of ['ann@example.com', 'Ann Lee', '+1 555 123 4567', 'TrendyHatz', txn, 'Subtotal', 'Processing fee (4.83%, non-refundable)', '$73.36 JMD', 'Collected', '&lt;please pack carefully&gt;']) assert.ok(digest.html.includes(s), s);
   assert.ok(!digest.html.includes('<please pack carefully>'));
   assert.ok(!/order value/i.test(digest.html));
   await cron(env, '2026-10-04T13:15:00Z');

@@ -1,4 +1,4 @@
-import { sendEmail } from './email.js';
+import { sendEmail, ownerEmails } from './email.js';
 import { alertEmail } from '../emails/alert.js';
 
 // Emails the owner. One alert per event per hour unless dedupe is false. Never throws. -> true when sent (or already
@@ -11,7 +11,7 @@ export async function alert(c, event, { subject, rows = [], dedupe = true }) {
       return true;
     }
     await sendEmail(c.env, {
-      to: c.env.OWNER_EMAIL,
+      to: ownerEmails(c.env),
       subject: `[Evincus alert] ${subject}`,
       html: alertEmail({ event, subject, rows, reqId: c.reqId, at: c.now }),
       idempotencyKey: `alert-${event}-${c.reqId}`,

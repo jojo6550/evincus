@@ -128,6 +128,7 @@ only outside service (Resend). `render.yaml` sets every fixed value, including `
    | Variable | Value |
    | --- | --- |
    | `OWNER_EMAIL` | where order summaries and alerts go |
+   | `OWNER_EMAILS` | optional comma-separated list: every address gets each new order, the daily summary and alerts. Overrides `OWNER_EMAIL` |
    | `POSTAL_ADDRESS` | printed in newsletter footers |
    | Secrets: `RESEND_API_KEY`, `NEWSLETTER_KEY`, `ADMIN_TOKEN` | Use the provider-issued Resend key and distinct random values of at least 32 characters for the other two. `ADMIN_TOKEN` also goes in your local `.env` for `npm run discount` |
    | `CUSTOMER_DATA_KEY` | 32 random bytes, base64: `node -e "console.log(crypto.randomBytes(32).toString('base64'))"`. Seals customer details in KV; production will not start without it |
