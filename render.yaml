@@ -71,17 +71,20 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     branch: dev
-    # Free: no disk, so KV and photos in /tmp reset on each deploy and are seeded again from data/eras.
-    # KEEPALIVE_URL stops the idle sleep.
-    plan: free
+    # Paid: a disk keeps accounts, stock and photos across deploys.
+    plan: 0.5c-512mb
     region: virginia
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
+    disk:
+      name: kv
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: KV_PATH
-        value: /tmp/kv.sqlite3
+        value: /var/data/kv.sqlite3
       - key: MEDIA_PATH
-        value: /tmp/media
+        value: /var/data/media
       # Each seeded variant starts with 10 on hand, so the dev store can be bought from. Prod seeds 0.
       - key: SEED_STOCK
         value: "10"
