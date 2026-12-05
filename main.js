@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { statfs } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { openKv } from '@deno/kv';
@@ -33,6 +34,8 @@ if (process.env.ENVIRONMENT === 'production') {
 if (['production', 'staging'].includes(process.env.ENVIRONMENT)) {
   const off = ['KV_PATH', 'MEDIA_PATH'].filter(k => !process.env[k]?.startsWith('/var/data/'));
   if (off.length) throw new Error(`${off.join(' and ')} must be under /var/data (the persistent disk)`);
+  // The Dockerfile creates /var/data, so the path exists even with no disk: a real mount is a different device from /app.
+  if (statSync('/var/data').dev === statSync('/app').dev) throw new Error('No persistent disk is mounted at /var/data, so a deploy would wipe KV and photos. Attach one in Render.');
 }
 
 // KV_PATH puts KV in a SQLite file on Render's persistent disk. Unset (dev), a local file kept across --watch restarts.
