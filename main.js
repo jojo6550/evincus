@@ -29,6 +29,12 @@ if (process.env.ENVIRONMENT === 'production') {
   if (errors.length) throw new Error(errors.join('; '));
 }
 
+// Deployed services must keep KV and photos on the mounted disk; anywhere else a deploy wipes accounts, stock and orders.
+if (['production', 'staging'].includes(process.env.ENVIRONMENT)) {
+  const off = ['KV_PATH', 'MEDIA_PATH'].filter(k => !process.env[k]?.startsWith('/var/data/'));
+  if (off.length) throw new Error(`${off.join(' and ')} must be under /var/data (the persistent disk)`);
+}
+
 // KV_PATH puts KV in a SQLite file on Render's persistent disk. Unset (dev), a local file kept across --watch restarts.
 const kv = await openKv(process.env.KV_PATH ?? '.kv.sqlite3');
 const env = {
