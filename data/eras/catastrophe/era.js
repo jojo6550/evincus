@@ -115,5 +115,59 @@ export const products = [
     stock: 30,
     soldOut: false,
     soldOutVariants: []
+  },
+  {
+    id: "99-tee",
+    name: "99 Tee",
+    category: "tees",
+    priceCents: 600000,
+    fabric: "Oversized fit, 100% cotton, 300 g/m² (8.8 oz/yd²)",
+    description: "A thick, heavyweight cotton tee with a loose, oversized fit. Solid enough that it isn't see-through and keeps its shape.",
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    colors: [
+      {
+        name: "Classic Black",
+        hex: "#151515",
+        images: ["99-tee-classic-black-1.webp", "99-tee-classic-black-2.webp"]
+      },
+      {
+        name: "Charcoal Gray",
+        hex: "#595A5E",
+        images: ["99-tee-charcoal-gray-1.webp", "99-tee-charcoal-gray-2.webp"]
+      },
+      {
+        name: "Navy",
+        hex: "#323949",
+        images: ["99-tee-navy-1.webp", "99-tee-navy-2.webp"]
+      },
+      {
+        name: "Brown",
+        hex: "#625449",
+        images: ["99-tee-brown-1.webp", "99-tee-brown-2.webp"]
+      },
+      {
+        name: "Jungle Green",
+        hex: "#374B28",
+        images: ["99-tee-jungle-green-1.webp", "99-tee-jungle-green-2.webp"]
+      },
+      {
+        name: "Burgundy",
+        hex: "#652739",
+        images: ["99-tee-burgundy-1.webp", "99-tee-burgundy-2.webp"]
+      },
+      {
+        name: "Grape Purple",
+        hex: "#4C2659",
+        images: ["99-tee-grape-purple-1.webp", "99-tee-grape-purple-2.webp"]
+      },
+      {
+        name: "Cherry Blossom Pink",
+        hex: "#E7C1D8",
+        images: ["99-tee-cherry-blossom-pink-1.webp", "99-tee-cherry-blossom-pink-2.webp"]
+      }
+    ],
+    stock: 30,
+    soldOut: false,
+    soldOutVariants: []
   }
 ];
