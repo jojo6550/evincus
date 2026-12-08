@@ -23,10 +23,10 @@ test('seedCatalog imports the era files once, with photos, published eras, activ
   assert.equal(tee.status, 'active');
   assert.match(tee.colors[0].images[0], /^media\/[0-9a-f]{24}-\d+\.webp$/);
   assert.ok(cat.media[cat.products[0].colors[0].images?.[0] ?? cat.products[0].images[0]].variants.length >= 2);
-  assert.equal((await loadStock(env)).get('99-tee|Classic Black|M').onHand, 10);
+  assert.equal((await loadStock(env)).get('flaming-eye-tee|Classic Black|M').onHand, 10);
   assert.deepEqual(cat.eras.map(e => e.slug), ERAS.map(m => m.era.slug));
   assert.ok(cat.eras.every(e => e.state === 'published' && /^media\//.test(e.hero)));
-  assert.equal(tee.skus['Lucent White|2XL'], '99-TEE-WHT-2XL');
+  assert.equal(tee.skus['Navy|2XL'], '99-TEE-NVY-2XL');
   assert.ok(cat.products.every(p => !('soldOut' in p) && p.costCents === 0 && p.lowStockAt === 3 && p.continueSelling === false));
 });
 
@@ -64,11 +64,11 @@ test('loadStock and loadCatalog follow list cursors', async () => {
 test('seedCatalog writes one stock document per product, holding every variant', async () => {
   const env = fresh(fakeKV());
   await seedCatalog(env, { modules: ERAS, manifest, root, seedStock: 3 });
-  const tee = ERAS.flatMap(m => m.products).find(p => p.id === '99-tee');
-  const doc = await env.ORDERS.get(stockKey('99-tee'), 'json');
+  const tee = ERAS.flatMap(m => m.products).find(p => p.id === 'flaming-eye-tee');
+  const doc = await env.ORDERS.get(stockKey('flaming-eye-tee'), 'json');
   assert.deepEqual(Object.keys(doc).sort(), tee.colors.flatMap(c => tee.sizes.map(s => `${c.name}|${s}`)).sort());
   assert.deepEqual(doc['Classic Black|M'], { onHand: 3, committed: 0 });
-  assert.equal(env.ORDERS.store.get(stockKey('99-tee')).opts.metadata, undefined);
+  assert.equal(env.ORDERS.store.get(stockKey('flaming-eye-tee')).opts.metadata, undefined);
 });
 
 test('seedCatalog seeds sold-out products and variants at 0 whatever seedStock is, and does not store the flags', async () => {
