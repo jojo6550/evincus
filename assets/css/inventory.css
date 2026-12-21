@@ -430,3 +430,16 @@ input[type="file"]:hover::file-selector-button { border-color: var(--bone); }
   .fin__tiles { grid-template-columns: repeat(3, 1fr); }
   .fin__profit { grid-column: 1 / -1; }
 }
+
+/* Traffic tab: retention grid, one row per first-visit week; it scrolls sideways on phones */
+.tfx__scroll { overflow-x: auto; }
+.tfx__grid { border-collapse: collapse; font: 400 12px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tfx__grid th, .tfx__grid td { padding: 6px 8px; text-align: right; }
+.tfx__grid th[scope="row"], .tfx__grid thead th:first-child { text-align: left; }
+.tfx__grid thead th { color: var(--smoke); font-weight: 400; }
+.tfx__c--0 { color: var(--smoke); }
+.tfx__c--1 { background: color-mix(in srgb, var(--series) 15%, transparent); }
+.tfx__c--2 { background: color-mix(in srgb, var(--series) 35%, transparent); }
+.tfx__c--3 { background: color-mix(in srgb, var(--series) 60%, transparent); }
+.tfx__c--4 { background: var(--series); color: var(--ink); }
+@media (min-width: 720.02px) { .tfx__cohorts { grid-column: 1 / -1; } }

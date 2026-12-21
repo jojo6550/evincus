@@ -29,6 +29,7 @@ export const MESSAGES = {
   'not-sold-out': "That size is in stock now. Add it to your cart.",
   'newsletter-link': 'That link has expired or is incomplete. Sign up again from the bottom of the store page.',
   'invalid-beacon': 'That report was not in the expected format.',
+  'invalid-hit': 'That page view was not in the expected format.',
   'bag-changed': 'Some items in your cart changed. Check your cart, then check out again.',
   'busy': 'Lots of people are checking out right now. Your cart is safe — try again in a moment.',
   'payment-unavailable': "Card payment couldn't start. Try again in a minute.",

@@ -17,7 +17,7 @@ export function delta(cur, prev, { absolute = false } = {}) {
   return { cls: up ? 'up' : 'down', text: `${up ? 'up' : 'down'} ${diff}`, icon: up ? '▲' : '▼', short: diff };
 }
 
-function tile(label, value, d, vs) {
+export function tile(label, value, d, vs) {
   return `<div class="tile"><small>${label}</small><b>${value}</b><span class="delta delta--${d.cls}"><i aria-hidden="true">${d.icon} ${esc(d.short ?? '')}</i><span class="sr">${esc(d.text)}</span> vs ${esc(vs)}</span></div>`;
 }
 

@@ -61,4 +61,4 @@ async function boot(root) {
 }
 
 const root = typeof document !== 'undefined' && document.getElementById('orderPage');
-if (root) boot(root);
+if (root) { boot(root); import('./analytics.js').then(m => m.startAnalytics()).catch(() => {}); }

@@ -47,6 +47,8 @@ const env = {
   ORDERS: kvStore(kv),
   ORDER_LIMIT: kvLimiter(kv, 'order', { limit: 5, period: 60 }),
   BEACON_LIMIT: kvLimiter(kv, 'beacon', { limit: 10, period: 60 }),
+  HIT_LIMIT: kvLimiter(kv, 'hit', { limit: 60, period: 60 }),
+  NEWVID_LIMIT: kvLimiter(kv, 'newvid', { limit: 20, period: 3600 }),
   QUOTE_LIMIT: kvLimiter(kv, 'quote', { limit: 60, period: 60 }),
   ADMIN_LIMIT: kvLimiter(kv, 'admin', { limit: 20, period: 60 }),
   LOGIN_IP_LIMIT: kvLimiter(kv, 'login-ip', { limit: 10, period: 900 }),
