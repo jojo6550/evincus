@@ -9,6 +9,7 @@ import { initCurrency, onCurrencyChange, currentCurrency } from './currency.js';
 import { initSignup } from './signup.js';
 import { initReel } from './reel.js';
 import { imageAttrs, initImageFade } from './images.js';
+import { startAnalytics } from './analytics.js';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TAGS = { 'disaster-zone-tee': ['New', true], 'made-for-chaos-tee': ['Distressed'], 'catastrophe-zip-hoodie': ['New', true], 'flaming-eye-tee': ['Core'] };
 initImageFade();
@@ -105,3 +106,4 @@ if (shared) {
   openBag();
 }
 initSignup();
+startAnalytics();

@@ -96,6 +96,8 @@ export function makeEnv(over = {}) {
     CUSTOMER_DATA_KEY: Buffer.alloc(32, 7).toString('base64'),
     ORDERS: fakeKV(),
     BEACON_LIMIT: fakeLimiter(10),
+    HIT_LIMIT: fakeLimiter(60),
+    NEWVID_LIMIT: fakeLimiter(20),
     LOGIN_IP_LIMIT: fakeLimiter(10),
     LOGIN_EMAIL_LIMIT: fakeLimiter(5),
     INVENTORY_LIMIT: fakeLimiter(120),

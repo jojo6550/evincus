@@ -1,5 +1,6 @@
 // newsletter.html: confirms a signup on load, or unsubscribes after a button press so link scanners can't.
 import { api } from './api.js';
+import { startAnalytics } from './analytics.js';
 
 const q = new URLSearchParams(location.search);
 const action = q.get('a');
@@ -46,3 +47,4 @@ function unsubscribe() {
 if (action === 'confirm') confirm();
 else if (action === 'unsubscribe') unsubscribe();
 else show('Nothing to do here', 'This page handles links from Evincus emails.');
+startAnalytics();

@@ -12,7 +12,7 @@ export const dollars = (cents, whole = false) => `$${(cents / 100).toLocaleStrin
 export const describe = p => `${p.label}: ${dollars(p.cents)}, ${plural(p.orders, 'order')}`;
 
 // The points the chart and its table show: one per day up to 62 days, else one per Monday-start week
-// ("Week of 6 Oct"; the first and last may be partial). Days are Jamaica days as 'YYYY-MM-DD'.
+// ("Week of 6 Oct"; the first and last may be partial), summing every numeric field. Days are Jamaica days as 'YYYY-MM-DD'.
 export function bucketed(data) {
   if (data.length <= MAX_DAILY) return data.map(p => ({ ...p, label: fmtDay(p.day) }));
   const out = [];
@@ -20,8 +20,9 @@ export function bucketed(data) {
     const back = (new Date(`${p.day}T00:00:00Z`).getUTCDay() + 6) % 7; // days since Monday
     const start = new Date(Date.parse(`${p.day}T00:00:00Z`) - back * 86400000).toISOString().slice(0, 10);
     const last = out.at(-1);
-    if (last?.start === start) { last.cents += p.cents; last.orders += p.orders; }
-    else out.push({ start, day: p.day, label: `Week of ${fmtDay(start)}`, cents: p.cents, orders: p.orders });
+    const counts = Object.entries(p).filter(([, v]) => typeof v === 'number');
+    if (last?.start === start) for (const [k, v] of counts) last[k] += v;
+    else out.push({ start, day: p.day, label: `Week of ${fmtDay(start)}`, ...Object.fromEntries(counts) });
   }
   return out;
 }
@@ -34,23 +35,30 @@ function niceMax(cents) {
 
 // One bar per day, 4px rounded tops on the baseline, 2px apart, one value axis. Each day is a focusable slot (a full-height
 // hit area), so hover and keyboard focus both reach days with no sales.
-export function barChart(days, { title = 'Sales per day' } = {}) {
+// The smallest 1/2/5 x 10^k count that holds the tallest bar, at least 1.
+export function niceCount(v) {
+  const d = Math.max(v, 1), pow = 10 ** Math.floor(Math.log10(d));
+  return [1, 2, 5, 10].map(m => m * pow).find(x => x >= d);
+}
+
+// `key` picks the plotted field; `axis` formats a value, `nice` rounds the scale up and `describe` labels a bar; `none` is read out when every bar is empty.
+export function barChart(days, { title = 'Sales per day', key = 'cents', axis = v => dollars(v, v % 100 === 0), nice = niceMax, describe: say = describe, none = 'No sales.' } = {}) {
   const data = bucketed(days);
-  const max = niceMax(Math.max(0, ...data.map(p => p.cents)));
+  const max = nice(Math.max(0, ...data.map(p => p[key])));
   const count = Math.max(data.length, 1);
   const bw = (W - LEFT - 4 - GAP * (count - 1)) / count;
   const scale = (BASE - TOP) / max;
-  const peak = data.reduce((a, p) => (p.cents > (a?.cents ?? -1) ? p : a), null);
-  const label = data.length ? `${title}, ${fmtDay(days[0].day)} to ${fmtDay(days.at(-1).day)}.${peak?.cents ? ` Highest ${dollars(peak.cents)}: ${peak.label}.` : ' No sales.'}` : `${title}. No days.`;
+  const peak = data.reduce((a, p) => (p[key] > (a?.[key] ?? -1) ? p : a), null);
+  const label = data.length ? `${title}, ${fmtDay(days[0].day)} to ${fmtDay(days.at(-1).day)}.${peak?.[key] ? ` Highest ${axis(peak[key])}: ${peak.label}.` : ` ${none}`}` : `${title}. No days.`;
   const out = [`<svg viewBox="0 0 ${W} ${H}" role="group"><title>${esc(label)}</title>`];
-  for (const [f, y] of [[1, TOP], [.5, (TOP + BASE) / 2]]) out.push(`<line class="gl" x1="${LEFT}" x2="${W}" y1="${y}" y2="${y}"/><text x="${LEFT - 6}" y="${y + 3}" text-anchor="end">${dollars(max * f, max * f % 100 === 0)}</text>`);
-  out.push(`<line class="base" x1="${LEFT}" x2="${W}" y1="${BASE}" y2="${BASE}"/><text x="${LEFT - 6}" y="${BASE + 3}" text-anchor="end">$0</text>`);
+  for (const [f, y] of [[1, TOP], [.5, (TOP + BASE) / 2]]) out.push(`<line class="gl" x1="${LEFT}" x2="${W}" y1="${y}" y2="${y}"/><text x="${LEFT - 6}" y="${y + 3}" text-anchor="end">${esc(axis(max * f))}</text>`);
+  out.push(`<line class="base" x1="${LEFT}" x2="${W}" y1="${BASE}" y2="${BASE}"/><text x="${LEFT - 6}" y="${BASE + 3}" text-anchor="end">${esc(axis(0))}</text>`);
   data.forEach((p, i) => {
-    const x = LEFT + 4 + i * (bw + GAP), h = p.cents * scale, r = Math.min(RADIUS, bw / 2, h), y = BASE - h;
+    const x = LEFT + 4 + i * (bw + GAP), h = p[key] * scale, r = Math.min(RADIUS, bw / 2, h), y = BASE - h;
     const bar = h > 0
       ? `<path class="bar" d="M${n(x)},${BASE}V${n(y + r)}Q${n(x)},${n(y)} ${n(x + r)},${n(y)}H${n(x + bw - r)}Q${n(x + bw)},${n(y)} ${n(x + bw)},${n(y + r)}V${BASE}Z"/>`
       : '';
-    out.push(`<g class="slot" role="img" tabindex="0" data-i="${i}" aria-label="${esc(describe(p))}"><rect class="hit" x="${n(x - GAP / 2)}" y="${TOP}" width="${n(bw + GAP)}" height="${BASE - TOP}"/>${bar}</g>`);
+    out.push(`<g class="slot" role="img" tabindex="0" data-i="${i}" aria-label="${esc(say(p))}"><rect class="hit" x="${n(x - GAP / 2)}" y="${TOP}" width="${n(bw + GAP)}" height="${BASE - TOP}"/>${bar}</g>`);
   });
   if (days.length) out.push(`<text x="${LEFT + 4}" y="${H - 2}">${esc(fmtDay(days[0].day))}</text><text class="end" x="${W}" y="${H - 2}" text-anchor="end">${esc(fmtDay(days.at(-1).day))}</text>`);
   return out.join('') + '</svg>';

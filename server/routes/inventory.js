@@ -8,6 +8,7 @@ import { uploadPhoto } from '../lib/media.js';
 import { orderAction, orderKey, findOrder, revealOrder, listOrders, jamaicaDay, VIEWS } from '../lib/orders.js';
 import { PERSONAL_FIELDS } from '../lib/retention.js';
 import { loadStats } from '../lib/stats.js';
+import { loadTraffic } from '../lib/traffic.js';
 import { readLogs, healthExtras } from '../lib/log-store.js';
 import { health } from './health.js';
 import { photoPath, manifestEntry } from '../../data/photos.js';
@@ -308,4 +309,11 @@ export async function uploadMediaRoute(req, c) {
   const ref = await uploadPhoto(req, c.env);
   c.log.info('media.uploaded', { account: email, photo: ref.id });
   return json(ref, 200, noStore);
+}
+
+// GET /api/inventory/traffic?period=&from=&to= (any staff) → visitors, views, top pages and referrers, and weekly cohorts.
+export async function trafficRoute(req, c) {
+  await requireStaff(req, c);
+  const p = new URL(req.url).searchParams;
+  return json(await loadTraffic(c.env, { period: p.get('period') || '30d', from: p.get('from'), to: p.get('to'), now: c.now }), 200, noStore);
 }

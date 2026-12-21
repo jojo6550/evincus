@@ -5,6 +5,7 @@ import { initProductView } from './product-view.js';
 import { initSale, eraSaleNote } from './sale.js';
 import { initCurrency } from './currency.js';
 import { imageAttrs, initImageFade } from './images.js';
+import { startAnalytics } from './analytics.js';
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = iso => new Date(iso).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
@@ -61,3 +62,4 @@ showCount();
 cart.onChange(showCount);
 initProductView();
 initBag();
+startAnalytics();

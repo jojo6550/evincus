@@ -2,7 +2,9 @@ import { createBrotliCompress, createGzip, constants } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-export const HTTP_OPTIONS = { requestTimeout: 30000, headersTimeout: 10000, keepAliveTimeout: 5000, maxHeaderSize: 16384 };
+// keepAliveTimeout outlasts the proxy's idle timeout: closing first races a reused connection into a 502 (load test
+// saw it on the WiPay return, right after the customer paid).
+export const HTTP_OPTIONS = { requestTimeout: 30000, headersTimeout: 10000, keepAliveTimeout: 65000, maxHeaderSize: 16384 };
 
 // Cancelling an oversized web body must not destroy the socket before its 413
 // can be sent. The adapter closes the connection after that response instead.

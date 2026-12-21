@@ -15,8 +15,9 @@ import { listEras, getEra, getCatalog } from './routes/eras.js';
 import { getProduct } from './routes/products.js';
 import { quoteRoute } from './routes/quote.js';
 import { beacon } from './routes/beacon.js';
+import { hitRoute } from './routes/hit.js';
 import { checkoutOptions, placeOrderRoute } from './routes/checkout.js';
-import { payRoute, orderStatusRoute, wipayReturnRoute } from './routes/payments.js';
+import { payRoute, orderStatusRoute, wipayReturnRoute, wipayWebhookRoute } from './routes/payments.js';
 import { currenciesRoute } from './routes/currencies.js';
 import { financesRoute, financesCsvRoute } from './routes/finances.js';
 import { getRates } from './lib/fx.js';
@@ -28,7 +29,7 @@ import { restockAlertRoute } from './routes/restock.js';
 import { sendRestockAlerts } from './lib/restock.js';
 import { recoverCarts } from './lib/recovery.js';
 import { getSalesRoute, putSalesRoute, listAccountsRoute, putAccountRoute, deleteAccountRoute, listErasAdminRoute, newEraRoute, uploadMediaAdminRoute, attachPhotosRoute, exportCatalogRoute, importCatalogRoute, putMediaFileRoute, skipsAdminLimit } from './routes/admin.js';
-import { loginRoute, changePasswordRoute, logoutRoute, meRoute, adjustStockRoute, listProductsRoute, getProductRoute, productHistoryRoute, saveProductRoute, listErasRoute, saveEraRoute, eraOrderRoute, uploadMediaRoute, orderActionRoute, listOrdersRoute, getOrderRoute, statsRoute, logsRoute, healthDetailRoute } from './routes/inventory.js';
+import { loginRoute, changePasswordRoute, logoutRoute, meRoute, adjustStockRoute, listProductsRoute, getProductRoute, productHistoryRoute, saveProductRoute, listErasRoute, saveEraRoute, eraOrderRoute, uploadMediaRoute, orderActionRoute, listOrdersRoute, getOrderRoute, statsRoute, trafficRoute, logsRoute, healthDetailRoute } from './routes/inventory.js';
 
 // The fourth field marks routes that read the catalog: only they load it, with running sales and stock applied.
 // Health loads its own, so a KV failure still answers 503 with kv: 'error'.
@@ -45,7 +46,9 @@ const ROUTES = [
   ['POST', /^\/api\/orders\/(EV-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/pay$/, payRoute],
   ['GET', /^\/api\/orders\/(EV-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/, orderStatusRoute],
   ['GET', /^\/api\/payments\/wipay\/return$/, wipayReturnRoute, true],
+  ['POST', /^\/api\/payments\/wipay\/webhook$/, wipayWebhookRoute, true],
   ['POST', /^\/api\/beacon$/, beacon],
+  ['POST', /^\/api\/hit$/, hitRoute],
   ['POST', /^\/api\/newsletter\/subscribe$/, subscribeRoute],
   ['POST', /^\/api\/newsletter\/confirm$/, confirmRoute],
   ['POST', /^\/api\/newsletter\/unsubscribe$/, unsubscribeRoute],
@@ -77,6 +80,7 @@ const ROUTES = [
   ['PUT', /^\/api\/inventory\/era-order$/, eraOrderRoute],
   ['GET', /^\/api\/inventory\/orders$/, listOrdersRoute],
   ['GET', /^\/api\/inventory\/stats$/, statsRoute, true],
+  ['GET', /^\/api\/inventory\/traffic$/, trafficRoute],
   ['GET', /^\/api\/inventory\/finances$/, financesRoute],
   ['GET', /^\/api\/inventory\/finances\.csv$/, financesCsvRoute],
   ['GET', /^\/api\/inventory\/orders\/([A-Za-z0-9-]+)$/, getOrderRoute, true],
@@ -106,9 +110,9 @@ export function createApp({ data, clock = () => Date.now() } = {}) {
       let res;
       try {
         // No orders while the store is down; health, newsletter.html's confirm/unsubscribe, the staff APIs (/api/inventory/*, /api/admin/*)
-        // and a payment already under way (WiPay's return, order.html's status) keep working.
+        // and a payment already under way (WiPay's return and webhook, order.html's status) keep working.
         const status = siteStatus(req, env);
-        if (status !== 'live' && !/^\/api\/(health|newsletter\/(confirm|unsubscribe)|payments\/wipay\/return|orders\/[^/]+\/status|(inventory|admin)\/.*)$/.test(url.pathname)) {
+        if (status !== 'live' && !/^\/api\/(health|hit|newsletter\/(confirm|unsubscribe)|payments\/wipay\/(return|webhook)|orders\/[^/]+\/status|(inventory|admin)\/.*)$/.test(url.pathname)) {
           res = fail(c, status, 503);
         } else if (req.method === 'OPTIONS') {
           res = new Response(null, { status: 204 });

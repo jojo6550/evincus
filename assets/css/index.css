@@ -742,3 +742,25 @@ button.btn--line:disabled { background: transparent; color: var(--bone); }
 /* newsletter honeypot: off-screen for people, still filled by bots */
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 #signup button:disabled { opacity: .6; cursor: progress; }
+
+/* analytics consent banner (assets/js/consent.js): pinned to the bottom, above the currency picker, never modal */
+.consent {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; gap: 12px;
+  padding: 16px var(--gutter) max(16px, env(safe-area-inset-bottom, 0px));
+  background: var(--ash); border-top: 2px solid var(--hazard); color: var(--bone); font-size: 14px; line-height: 1.5;
+}
+.consent p { margin: 0; }
+.consent a { color: var(--bone); }
+.consent__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.consent .btn { min-height: 44px; padding: 10px 14px; }
+body.has-consent { padding-bottom: 190px; }
+.link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.links .link-btn { color: var(--smoke); text-decoration: none; padding-block: 6px; min-height: 32px; }
+.legal .link-btn { color: var(--smoke); text-decoration: none; }
+.links .link-btn:hover, .legal .link-btn:hover { color: var(--hazard); }
+@media (min-width: 720.02px) {
+  .consent { grid-template-columns: 1fr auto; align-items: center; gap: 24px; }
+  .consent__actions { grid-template-columns: auto auto; }
+  body.has-consent { padding-bottom: 96px; }
+  .links .link-btn { padding-block: 0; min-height: auto; }
+}
