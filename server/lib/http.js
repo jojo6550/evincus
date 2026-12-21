@@ -35,6 +35,7 @@ export const MESSAGES = {
   'payments-unavailable': "Card payment isn't available yet. Check back soon.",
   'hold-expired': 'Your items were held for 15 minutes and that time is up. Check out again to pay.',
   'order-cancelled': 'This order was cancelled, so it can no longer be paid. Place a new order from your cart.',
+  'invalid-webhook': "That payment notification couldn't be verified.",
   'unauthorized': 'That admin token is missing or wrong.',
   'invalid-sales': 'That sales list is not valid.',
   'login-failed': "That email and password don't match an account.",

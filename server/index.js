@@ -16,7 +16,7 @@ import { getProduct } from './routes/products.js';
 import { quoteRoute } from './routes/quote.js';
 import { beacon } from './routes/beacon.js';
 import { checkoutOptions, placeOrderRoute } from './routes/checkout.js';
-import { payRoute, orderStatusRoute, wipayReturnRoute } from './routes/payments.js';
+import { payRoute, orderStatusRoute, wipayReturnRoute, wipayWebhookRoute } from './routes/payments.js';
 import { currenciesRoute } from './routes/currencies.js';
 import { financesRoute, financesCsvRoute } from './routes/finances.js';
 import { getRates } from './lib/fx.js';
@@ -45,6 +45,7 @@ const ROUTES = [
   ['POST', /^\/api\/orders\/(EV-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/pay$/, payRoute],
   ['GET', /^\/api\/orders\/(EV-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/, orderStatusRoute],
   ['GET', /^\/api\/payments\/wipay\/return$/, wipayReturnRoute, true],
+  ['POST', /^\/api\/payments\/wipay\/webhook$/, wipayWebhookRoute, true],
   ['POST', /^\/api\/beacon$/, beacon],
   ['POST', /^\/api\/newsletter\/subscribe$/, subscribeRoute],
   ['POST', /^\/api\/newsletter\/confirm$/, confirmRoute],
@@ -106,9 +107,9 @@ export function createApp({ data, clock = () => Date.now() } = {}) {
       let res;
       try {
         // No orders while the store is down; health, newsletter.html's confirm/unsubscribe, the staff APIs (/api/inventory/*, /api/admin/*)
-        // and a payment already under way (WiPay's return, order.html's status) keep working.
+        // and a payment already under way (WiPay's return and webhook, order.html's status) keep working.
         const status = siteStatus(req, env);
-        if (status !== 'live' && !/^\/api\/(health|newsletter\/(confirm|unsubscribe)|payments\/wipay\/return|orders\/[^/]+\/status|(inventory|admin)\/.*)$/.test(url.pathname)) {
+        if (status !== 'live' && !/^\/api\/(health|newsletter\/(confirm|unsubscribe)|payments\/wipay\/(return|webhook)|orders\/[^/]+\/status|(inventory|admin)\/.*)$/.test(url.pathname)) {
           res = fail(c, status, 503);
         } else if (req.method === 'OPTIONS') {
           res = new Response(null, { status: 204 });

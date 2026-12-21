@@ -1,5 +1,5 @@
 // WiPay hosted checkout (Jamaica platform): request a payment page and verify the redirect back.
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpError } from './http.js';
 
 const BASES = { live: 'https://jm.wipayfinancial.com', sandbox: 'https://jmsb.wipayfinancial.com' };
@@ -32,6 +32,15 @@ export function verifyHash({ transactionId, totalCents, apiKey, hash }) {
   if (typeof hash !== 'string') return false;
   const want = Buffer.from(createHash('md5').update(transactionId + formatTotal(totalCents) + apiKey).digest('hex'));
   const got = Buffer.from(hash);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+// WiPay's server-to-server webhook: X-WiPay-Webhook-Signature is sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>">,
+// keyed with the endpoint's signing secret from WiPay's Developer page. It proves WiPay sent it, not what was paid.
+export function verifyWebhook({ secret, timestamp, raw, signature }) {
+  if (typeof signature !== 'string') return false;
+  const want = Buffer.from('sha256=' + createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest('hex'));
+  const got = Buffer.from(signature.trim().toLowerCase());
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
