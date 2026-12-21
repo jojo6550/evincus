@@ -31,7 +31,8 @@ if (process.env.ENVIRONMENT === 'production') {
 }
 
 // Deployed services must keep KV and photos on the mounted disk; anywhere else a deploy wipes accounts, stock and orders.
-if (['production', 'staging'].includes(process.env.ENVIRONMENT)) {
+// RENDER is set by Render itself, so a service whose ENVIRONMENT was never set still can't run off the image's disk.
+if (process.env.RENDER || ['production', 'staging'].includes(process.env.ENVIRONMENT)) {
   const off = ['KV_PATH', 'MEDIA_PATH'].filter(k => !process.env[k]?.startsWith('/var/data/'));
   if (off.length) throw new Error(`${off.join(' and ')} must be under /var/data (the persistent disk)`);
   // The Dockerfile creates /var/data, so the path exists even with no disk: a real mount is a different device from /app.
