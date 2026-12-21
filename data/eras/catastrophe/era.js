@@ -164,6 +164,11 @@ export const products = [
         name: "Cherry Blossom Pink",
         hex: "#E7C1D8",
         images: ["99-tee-cherry-blossom-pink-1.webp", "99-tee-cherry-blossom-pink-2.webp"]
+      },
+      {
+        name: "Lucent White",
+        hex: "#F4F4F2",
+        images: ["99-tee-lucent-white-1.webp", "99-tee-lucent-white-2.jpg"]
       }
     ],
     stock: 30,
