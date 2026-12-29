@@ -15,7 +15,7 @@ export function redact(value) {
   return value;
 }
 
-const SAVED = new Set(['login.ok', 'login.failed', 'login.blocked', 'account.added', 'account.removed', 'sales.updated', 'era.saved', 'product.saved', 'stock.adjusted', 'media.uploaded', 'order.placed', 'order.ready', 'order.fulfilled', 'order.cancelled', 'order.refunded', 'inventory.pulled']);
+const SAVED = new Set(['login.ok', 'login.failed', 'login.blocked', 'account.added', 'account.removed', 'sales.updated', 'era.saved', 'product.saved', 'stock.adjusted', 'media.uploaded', 'order.placed', 'order.ready', 'order.fulfilled', 'order.cancelled', 'order.refunded', 'payment.started', 'payment.failed', 'payment.confirmed', 'inventory.pulled']);
 
 // Which lines the Logs tab keeps: errors, 500 requests, non-request warnings (so not bot 404s or 429s) and staff events.
 // 503s (closed store, health, busy) are anonymous and unbounded, so their request lines are never saved.

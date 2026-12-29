@@ -49,6 +49,15 @@ const e164 = phone => {
   return /^\+[1-9]\d{7,14}$/.test(p) ? p : null;
 };
 
+// WiPay's words on a refusal: in the body, or in the message of the error page it links to. Only field names are kept
+// besides, since the values can echo the customer or carry a signature.
+function refusal(data) {
+  let params;
+  try { params = new URL(data.url).searchParams; } catch { params = new URLSearchParams(); }
+  const detail = [data?.message, params.get('message'), data?.title].find(v => typeof v === 'string' && v);
+  return { detail: detail?.slice(0, 300) ?? null, fields: [...Object.keys(data ?? {}), ...params.keys()].slice(0, 20).join(',').slice(0, 300) };
+}
+
 // -> { url, transactionId }. The address is not sent: WiPay's `state` wants ISO 3166-2 codes and ours is free-form.
 export async function requestPayment(config, { attemptId, totalCents, customer, address, responseUrl, version }) {
   const phone = e164(customer.phone);
@@ -58,14 +67,18 @@ export async function requestPayment(config, { attemptId, totalCents, customer, 
     response_url: responseUrl, total: formatTotal(totalCents), email: customer.email, fname: customer.firstName,
     lname: customer.lastName, ...(phone && { phone }), country: address?.country ?? 'JM', version,
   };
-  let res, data;
+  // Why it failed goes to the log (startPayment), never to the shopper.
+  const failed = cause => Object.assign(new HttpError('payment-unavailable', 502), { cause });
+  let res, text;
   try {
     res = await fetch(`${config.base}/plugins/payments/request`, {
       method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       signal: AbortSignal.timeout(10000),
     });
-    data = await res.json();
-  } catch { throw new HttpError('payment-unavailable', 502); }
-  if (res.status !== 200 || typeof data?.url !== 'string' || !data.url.startsWith('https://')) throw new HttpError('payment-unavailable', 502);
+    text = await res.text();
+  } catch (err) { throw failed({ reason: err?.name === 'TimeoutError' ? 'timeout' : 'unreachable' }); }
+  let data;
+  try { data = JSON.parse(text); } catch { throw failed({ reason: 'not-json', wipayStatus: res.status }); }
+  if (res.status !== 200 || typeof data?.url !== 'string' || !data.url.startsWith('https://')) throw failed({ reason: 'refused', wipayStatus: res.status, ...refusal(data) });
   return { url: data.url, transactionId: data.transaction_id };
 }

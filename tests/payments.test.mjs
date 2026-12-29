@@ -102,6 +102,34 @@ test('pay with WiPay refusing is 502 payment-unavailable, saves nothing', async 
   assert.equal(env.ORDERS.store.get(`order:${id}`).value, before);
 });
 
+test('why a payment failed is saved for the Logs tab: WiPay refusing, unreachable, not JSON, or declining', async () => {
+  const cap = captureLogs();
+  try {
+    const { env, id } = await setup();
+    const saved = event => keysOf(env, 'log:').map(k => JSON.parse(env.ORDERS.store.get(k).value)).filter(l => l.event === event);
+    const refuse = async reply => {
+      fakeUpstreams({ wipay: { reply } });
+      const r = await pay(env, id);
+      assert.equal(r.status, 502);
+      assert.ok(!r.text.includes('total'), 'the shopper never sees WiPay\'s words');
+      return saved('payment.request_failed').find(l => l.reqId === r.json.error.requestId);
+    };
+    const direct = await refuse(() => ({ status: 400, body: { message: 'total is too low for ann@example.com' } }));
+    assert.deepEqual([direct.orderId, direct.totalCents, direct.reason, direct.wipayStatus, direct.detail], [id, 7336, 'refused', 400, 'total is too low for [redacted-email]']);
+    const inUrl = await refuse(() => ({ status: 400, body: { url: 'https://jmsb.wipayfinancial.com/error?message=total+too+low&signature=abc' } }));
+    assert.equal(inUrl.detail, 'total too low');
+    assert.ok(!JSON.stringify(inUrl).includes('abc'));
+    assert.equal((await refuse(() => { throw new Error('socket hang up'); })).reason, 'unreachable');
+
+    const up = fakeUpstreams({ wipay: {} });
+    await pay(env, id);
+    await back(env, returnUrl(env, lastAttemptId(up), { status: 'failed' }));
+    assert.equal(saved('payment.started').length, 1);
+    const [declined] = saved('payment.failed');
+    assert.deepEqual([declined.orderId, declined.reason, declined.wipayStatus, declined.detail], [id, 'declined', 'failed', 'Declined']);
+  } finally { cap.restore(); }
+});
+
 test('a sale between place and pay changes nothing: WiPay gets the stored total', async () => {
   const { up, env, id } = await setup();
   await pay(env, id, { data: withTee({ priceCents: 999 }) });

@@ -41,7 +41,7 @@ export async function wipayReturnRoute(req, c) {
     if (!config) { c.log.error('payment.failed', { orderId, attemptId, reason: 'payments-off' }); return to(orderId, 'error'); }
     if (get('status') !== 'success') {
       await failAttempt(c, attemptId);
-      c.log.info('payment.failed', { orderId, attemptId, reason: 'declined' });
+      c.log.info('payment.failed', { orderId, attemptId, reason: 'declined', wipayStatus: get('status'), detail: get('message') });
       return to(orderId, 'failed');
     }
     const transactionId = get('transaction_id');
@@ -86,7 +86,7 @@ export async function wipayWebhookRoute(req, c) {
   const { orderId } = attempt;
   if (event.event === 'payment.failed' || event.event === 'payment.error') {
     await failAttempt(c, attemptId);
-    c.log.info('payment.failed', { orderId, attemptId, reason: 'webhook' });
+    c.log.info('payment.failed', { orderId, attemptId, reason: 'webhook', wipayStatus: str(event.event), detail: str(d.message) });
     return ok;
   }
   if (event.event !== 'payment.success') { c.log.info('payment.webhook_ignored', { orderId, event: str(event.event) }); return ok; }
