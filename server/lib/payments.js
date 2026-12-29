@@ -45,6 +45,9 @@ export async function startPayment(c, orderId) {
     attemptId, totalCents: seen.totalCents, customer, address,
     responseUrl: `${siteUrl(c.env)}/api/payments/wipay/return`,
     version: String(c.env.COMMIT_SHA ?? '').slice(0, 16),
+  }).catch(err => {
+    c.log.warn('payment.request_failed', { orderId, attemptId, totalCents: seen.totalCents, ...err.cause });
+    throw err;
   });
   const attempt = { orderId, totalCents: seen.totalCents, currency: 'JMD', url, wipayTransactionId: transactionId ?? null, createdAt: c.now.toISOString(), state: 'open' };
   let result = { url };
