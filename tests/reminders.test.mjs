@@ -92,7 +92,7 @@ test('an unpaid checkout gets one cart email an hour after it was placed, with a
   assert.equal(shopper(up).length, 1);
 });
 
-test('no cart email once the shopper is checking out again, and none for an attempt that never came back', async () => {
+test('no cart email once the shopper is checking out again, and an attempt that never came back is asked about, not nudged', async () => {
   const up = fakeUpstreams();
   const env = makeEnv();
   const id = await place(env);
@@ -105,6 +105,7 @@ test('no cart email once the shopper is checking out again, and none for an atte
   const rec = JSON.parse(env.ORDERS.store.get(`order:${other}`).value);
   await env.ORDERS.put(`order:${other}`, JSON.stringify({ ...rec, unreturned: true }));
   assert.equal(await releaseHold(env, other, { now: at(NOW + 16 * MIN) }), 'released');
-  assert.deepEqual(keys(env, 'recover:'), []);
-  assert.equal(shopper(up).length, 0);
+  assert.equal(await recoverCarts(await cron(env, NOW + 61 * MIN)), 1);
+  assert.deepEqual(shopper(up).map(e => [e.to[0], e.subject]), [['bo@example.com', `Did your payment go through? Order ${other}`]]);
+  assert.match(shopper(up)[0].html, /don't pay again/);
 });

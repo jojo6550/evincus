@@ -79,3 +79,13 @@ export function consume(ordered) {
   save();
 }
 export function onChange(fn) { listeners.add(fn); }
+
+// Another tab (order.html after paying) changed the cart, or the browser brought this page back from its cache: take the
+// stored cart, or the next save here would put paid items back.
+function reload() {
+  try { if (localStorage.getItem(KEY) === null) return; } catch { return; }
+  items = read();
+  listeners.forEach(fn => fn(items));
+}
+globalThis.addEventListener?.('storage', e => { if (e.key === KEY) reload(); });
+globalThis.addEventListener?.('pageshow', e => { if (e.persisted) reload(); });

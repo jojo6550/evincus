@@ -83,11 +83,18 @@ export function rowsHtml(orders, { now = Date.now(), head = true, left }) {
 
 // ---- Order page ----
 
+// What WiPay's webhook reported (server/lib/payment-events.js).
+const WIPAY_EVENTS = {
+  'payment.failed': 'Payment declined', 'payment.error': 'Payment error at WiPay', 'payment.refund_requested': 'WiPay: refund requested',
+  'payment.refunded': 'WiPay: refund processed', 'payment.refund_rejected': 'WiPay: refund rejected', 'payment.chargeback_pending': 'WiPay: chargeback opened',
+  'payment.chargeback_processed': 'WiPay: chargeback lost', 'payment.chargeback_released': 'WiPay: chargeback released', 'payment.fraud_confirmed': 'WiPay: confirmed as fraud',
+};
 const EVENTS = {
   placed: () => 'Order placed', paid: () => 'Paid via WiPay', 'hold-released': () => 'Hold released (unpaid)', 'hold-extended': () => 'Hold extended: reached WiPay, never came back', ready: () => 'Marked ready for pickup',
   fulfilled: (e, o) => (o.fulfillment?.type === 'shipping' ? 'Shipped' : 'Picked up'),
   cancel: e => `Cancelled · ${e.restock ? 'items back in stock' : 'not put back in stock'}`,
   refund: e => `Refund recorded: ${money(e.amountCents ?? 0)}${e.restock ? ' · back in stock' : ''}${e.reason ? ` · “${e.reason}”` : ''}`,
+  wipay: e => `${WIPAY_EVENTS[e.event] ?? 'WiPay update'}${e.reason ? ` · “${e.reason}”` : ''}`,
   note: e => `Note: “${e.text}”`,
 };
 

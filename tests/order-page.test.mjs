@@ -40,3 +40,8 @@ test('an error return on an unpaid order is unconfirmed, never "nothing charged"
   assert.deepEqual(settleReturn({ params: params('error'), pending: { orderId: ID, items }, cart, status: unpaid }), { view: 'unconfirmed', consumed: false });
   assert.deepEqual(settleReturn({ params: params('error'), pending: { orderId: ID, items }, cart, status: paid }), { view: 'paid', consumed: true });
 });
+
+test('an unpaid order follows its last try: waiting while WiPay is silent, unfinished on an error, failed on a decline', () => {
+  const view = attempt => settleReturn({ params: params('paid'), pending: null, cart: fakeCart(), status: { ...paid, paymentStatus: 'UNPAID', attempt } }).view;
+  assert.deepEqual(['open', 'error', 'failed', null].map(view), ['waiting', 'unfinished', 'failed', 'failed']);
+});

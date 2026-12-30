@@ -12,7 +12,10 @@ async function post(env, path, payload, idempotencyKey) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10000),
   });
-  if (!res.ok) throw new Error(`Resend failed (${res.status})`);
+  if (!res.ok) {
+    const why = await res.json().catch(() => null); // { name, message }: a bad address, a spent quota, an unverified domain
+    throw new Error(`Resend failed (${res.status})${why?.message ? `: ${String(why.message).slice(0, 200)}` : ''}`);
+  }
 }
 
 export async function sendEmail(env, { to, subject, html, headers, idempotencyKey }) {

@@ -297,14 +297,14 @@ test('return and status work in maintenance; pay does not', async () => {
   assert.equal(s.json.paymentStatus, 'PAID');
 });
 
-test('status shows the seven public fields and nothing personal; unknown is 404', async () => {
+test('status shows the eight public fields and nothing personal; unknown is 404', async () => {
   const { up, env, id } = await setup();
   const s0 = await call('GET', `/api/orders/${id}/status`, { env });
-  assert.deepEqual(s0.json, { id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', totalCents: 7336, paidAt: null, transactionId: null, fulfillmentType: 'pickup' });
+  assert.deepEqual(s0.json, { id, status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', totalCents: 7336, paidAt: null, transactionId: null, fulfillmentType: 'pickup', attempt: null });
   await pay(env, id);
   await back(env, returnUrl(env, lastAttemptId(up)));
   const s = await call('GET', `/api/orders/${id}/status`, { env });
-  assert.deepEqual(Object.keys(s.json).sort(), ['fulfillmentType', 'id', 'paidAt', 'paymentStatus', 'status', 'totalCents', 'transactionId']);
+  assert.deepEqual(Object.keys(s.json).sort(), ['attempt', 'fulfillmentType', 'id', 'paidAt', 'paymentStatus', 'status', 'totalCents', 'transactionId']);
   assert.equal(s.json.transactionId, txnFor(lastAttemptId(up)));
   assert.ok(!s.text.includes('ann@example.com') && !s.text.includes('Ann'));
   assert.equal((await call('GET', '/api/orders/EV-00000000-0000-4000-8000-000000000000/status', { env })).status, 404);
@@ -336,11 +336,11 @@ test('pay after the hold expired is 409 hold-expired and calls nobody; an open s
 
 // WiPay's server-to-server notice, signed as WiPay signs it.
 const SECRET = 'whsec_test';
-const webhook = (env, aid, { event = 'payment.success', txn = txnFor(aid), hash, secret = SECRET, ts = Math.floor(NOW / 1000), sig } = {}) => {
+const webhook = (env, aid, { event = 'payment.success', txn = txnFor(aid), hash, id = crypto.randomUUID(), meta, data, secret = SECRET, ts = Math.floor(NOW / 1000), sig } = {}) => {
   const a = env.ORDERS.store.has(`payment-attempt:${aid}`) ? attempt(env, aid) : { totalCents: 100 };
-  const raw = JSON.stringify({ id: crypto.randomUUID(), api_family: 'payments_api', event, occurred_at: new Date(NOW).toISOString(),
+  const raw = JSON.stringify({ id, meta, api_family: 'payments_api', event, occurred_at: new Date(NOW).toISOString(),
     data: { order_id: aid, transaction_id: txn, status: event === 'payment.success' ? 'success' : 'failed', total: formatTotal(a.totalCents), currency: 'JMD',
-      hash: hash ?? md5(txn + formatTotal(a.totalCents) + '123') } });
+      hash: hash ?? md5(txn + formatTotal(a.totalCents) + '123'), ...data } });
   const signature = sig ?? 'sha256=' + createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex');
   return call('POST', '/api/payments/wipay/webhook', { env, raw, headers: { 'Content-Type': 'application/json', 'X-WiPay-Webhook-Timestamp': String(ts), 'X-WiPay-Webhook-Signature': signature } });
 };
@@ -394,10 +394,102 @@ test('a failed webhook closes the attempt; unknown attempts and other events are
   const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
   await pay(env, id);
   const aid = lastAttemptId(up);
-  assert.equal((await webhook(env, aid, { event: 'payment.refund_requested' })).status, 200);
+  assert.equal((await webhook(env, aid, { event: 'payment.created' })).status, 200);
+  assert.equal((await webhook(env, 'NOPE', { event: 'withdrawal.taken_for_refund' })).status, 200);
   assert.equal(attempt(env, aid).state, 'open');
   assert.equal((await webhook(env, aid, { event: 'payment.failed' })).status, 200);
   assert.equal(attempt(env, aid).state, 'failed');
   assert.equal(order(env, id).paymentStatus, 'UNPAID');
   assert.equal((await webhook(env, 'NOPEnopeNOPEnope')).status, 200);
+});
+
+const mailTo = (up, to) => up.emails.filter(e => e.to[0] === to).map(e => e.subject);
+const wipayEvents = (env, id) => order(env, id).events.filter(e => e.type === 'wipay').map(e => e.event);
+
+test('a success webhook without a hash is paid on the signed total, and refused when that total is wrong', async () => {
+  for (const [total, status] of [['73.36', 'PAID'], ['1.00', 'UNPAID']]) {
+    const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+    await pay(env, id);
+    const logs = captureLogs();
+    try { await webhook(env, lastAttemptId(up), { data: { hash: null, total } }); } finally { logs.restore(); }
+    assert.equal(order(env, id).paymentStatus, status);
+  }
+});
+
+test('declines email the shopper once per order; an error also emails the owner; neither touches a paid order', async () => {
+  const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+  await pay(env, id);
+  const aid = lastAttemptId(up);
+  await webhook(env, aid, { event: 'payment.failed' });
+  await webhook(env, aid, { event: 'payment.failed' });
+  assert.deepEqual(mailTo(up, 'ann@example.com'), [`Your payment didn't go through: order ${id}`]);
+  assert.deepEqual(mailTo(up, 'owner@evincus.shop'), []);
+  await webhook(env, aid, { event: 'payment.error' });
+  assert.equal(mailTo(up, 'ann@example.com').length, 2);
+  assert.deepEqual(mailTo(up, 'owner@evincus.shop'), [`[Evincus alert] Payment error: order ${id}`]);
+  await webhook(env, aid);
+  const before = up.emails.length, events = order(env, id).events.length;
+  await webhook(env, aid, { event: 'payment.failed' });
+  assert.equal(up.emails.length, before);
+  assert.equal(order(env, id).events.length, events);
+  assert.equal(order(env, id).paymentStatus, 'PAID');
+});
+
+test('refund, chargeback and fraud events reach the timeline and the right inboxes once, and change no money or stock', async () => {
+  const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+  await pay(env, id);
+  const aid = lastAttemptId(up);
+  await webhook(env, aid);
+  const before = order(env, id), stock = stockOf(env, SHIRT);
+  for (const [event, shopper] of [['payment.refund_requested', 1], ['payment.refunded', 1], ['payment.refund_rejected', 0], ['payment.chargeback_pending', 0],
+    ['payment.chargeback_processed', 0], ['payment.chargeback_released', 0], ['payment.fraud_confirmed', 0]]) {
+    up.emails.length = 0;
+    const opts = { event, id: crypto.randomUUID(), meta: { reason: 'Because' } };
+    assert.equal((await webhook(env, aid, opts)).status, 200);
+    assert.equal((await webhook(env, aid, opts)).status, 200, 'a retry');
+    assert.equal(mailTo(up, 'ann@example.com').length, shopper, event);
+    assert.equal(mailTo(up, 'owner@evincus.shop').length, 1, event);
+    assert.equal(wipayEvents(env, id).filter(e => e === event).length, 1, event);
+  }
+  const { events: a, email: x, ...was } = before, { events: b, email: y, ...is } = order(env, id);
+  assert.deepEqual(is, was);
+  assert.deepEqual(stockOf(env, SHIRT), stock);
+});
+
+test('a chargeback on a payment we do not know still reaches the owner', async () => {
+  const { up, env } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+  assert.equal((await webhook(env, 'NOPEnopeNOPEnope', { event: 'payment.chargeback_pending' })).status, 200);
+  assert.deepEqual(mailTo(up, 'owner@evincus.shop'), ['[Evincus alert] Chargeback opened: a payment that matches no order']);
+});
+
+test('status says how the last try stands: open, error or failed', async () => {
+  const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+  const state = async () => (await call('GET', `/api/orders/${id}/status`, { env })).json.attempt;
+  await pay(env, id);
+  assert.equal(await state(), 'open');
+  await webhook(env, lastAttemptId(up), { event: 'payment.error' });
+  assert.equal(await state(), 'error');
+  await pay(env, id);
+  await back(env, returnUrl(env, lastAttemptId(up), { status: 'failed' }));
+  assert.equal(await state(), 'failed');
+});
+
+test('refused webhooks, mismatches and refused payments are logged with their reason', async () => {
+  const { up, env, id } = await setup({ env: { WIPAY_WEBHOOK_SECRET: SECRET } });
+  await pay(env, id);
+  const aid = lastAttemptId(up);
+  const logs = captureLogs();
+  try {
+    await webhook(env, aid, { sig: 'nope' });
+    await webhook(env, aid, { ts: Math.floor(NOW / 1000) - 900 });
+    await webhook(env, aid, { txn: 'CB-4778D2C4' });
+    await webhook(env, aid, { data: { hash: null, total: '1.00' } });
+    await webhook({ ...env, WIPAY_WEBHOOK_SECRET: undefined }, aid);
+    await pay(env, id, { clock: at(NOW + 3600000) });
+  } finally { logs.restore(); }
+  const of = event => logs.lines.filter(l => l.event === event).map(l => l.reason);
+  assert.deepEqual(of('payment.webhook_rejected'), ['wrong-signature', 'stale-timestamp']);
+  assert.deepEqual(of('payment.hash_mismatch'), ['transaction-id-format', 'wrong-total']);
+  assert.equal(of('payment.webhook_off').length, 1);
+  assert.deepEqual(of('payment.refused'), ['hold-expired']);
 });
