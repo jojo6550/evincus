@@ -3,6 +3,7 @@ import * as cart from './cart.js';
 import { money } from '../../data/catalog.js';
 import { COUNTRIES } from '../../data/countries.js';
 import { formatPrice, currentCurrency } from './currency.js';
+import { rememberPayment } from './open-payment.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CARD_ICON = '<svg class="pay-btn__card" viewBox="0 0 28 20" aria-hidden="true"><rect x="1" y="1" width="26" height="18" rx="2"/><path d="M1 7h26M5 14h8"/></svg>';
@@ -16,6 +17,10 @@ function remember(value) {
   pending = value;
   try { if (value) sessionStorage.setItem(PENDING_KEY, JSON.stringify(value)); else sessionStorage.removeItem(PENDING_KEY); } catch { /* tab memory remains available */ }
 }
+
+// The order was paid after all: its saved checkout must not be offered again.
+export function forgetCheckout(orderId) { if (pending?.orderId === orderId) remember(null); }
+const orderUrl = id => `/order?order=${encodeURIComponent(id)}`;
 
 let countryOptions;
 const countries = () => {
@@ -114,7 +119,21 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
   }
   sync();
   if (pending) lockPending(pending.unconfirmed ? "We couldn't confirm your last payment. Check your email and bank statement before paying again, or contact us."
-    : pending.orderId ? "Your payment didn't go through. Pay again for the same order." : 'Your last order could not be confirmed. Pay again to recover the same order reference.');
+    : pending.orderId ? 'Checking your last payment…' : 'Your last order could not be confirmed. Pay again to recover the same order reference.');
+  // The shopper is back without a result: ask before saying anything about their money.
+  if (pending?.orderId && !pending.unconfirmed) {
+    const { orderId } = pending;
+    submit.disabled = true;
+    api('GET', `/api/orders/${encodeURIComponent(orderId)}/status`).then(s => (s.paymentStatus === 'UNPAID' ? s.attempt : 'paid'), () => 'unreachable').then(state => {
+      if (!container.isConnected || pending?.orderId !== orderId) return;
+      if (state === 'paid') { location.assign(orderUrl(orderId)); return; }
+      submit.disabled = false;
+      lockPending(state === 'failed' ? "Your payment didn't go through. Pay again for the same order."
+        : state === null ? "Your payment wasn't started. Pay again for the same order."
+          : state === 'unreachable' ? "We can't check your last payment right now. If your bank shows a charge, don't pay again."
+            : "We haven't received your last payment. If your bank shows a charge, don't pay again: contact us. If you left before paying, you can pay again.");
+    });
+  }
   form.addEventListener('change', sync);
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -143,8 +162,18 @@ export async function mountCheckout(container, { q, breakdown, onBagChanged }) {
       remember({ ...pending, orderId: order.id });
       placed = true;
       const payment = await api('POST', `/api/orders/${encodeURIComponent(order.id)}/pay`, {});
-      if (payment?.paid) location.assign(`/order?order=${encodeURIComponent(order.id)}`);
-      else if (typeof payment?.url === 'string') location.assign(payment.url);
+      if (payment?.paid) location.assign(orderUrl(order.id));
+      else if (typeof payment?.url === 'string') {
+        rememberPayment(pending);
+        location.assign(payment.url);
+        // Still here: WiPay's page didn't open (signal lost, or the shopper stopped it). Let them press again.
+        setTimeout(() => {
+          if (!container.isConnected || !submit.disabled) return;
+          submit.classList.remove('is-busy');
+          submit.disabled = false;
+          lockPending("WiPay's page didn't open. Check your connection and try again.");
+        }, 20000);
+      }
       else throw new ApiError(0, null);
     } catch (err) {
       // Before an order exists, a refused form can be fixed and resent as a new one. After, it stays this order.

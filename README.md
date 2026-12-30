@@ -183,8 +183,13 @@ are sealed with `CUSTOMER_DATA_KEY` before they reach KV.
 per WiPay transaction, then sends the receipt. The return lands on `order.html`, which reads
 `/api/orders/:id/status`. Both keep working while `STATUS` is not `live`, so a customer mid-payment is confirmed.
 A return we can't confirm (hash mismatch, server error) lands on `checkout=error`, which tells the customer not to pay
-again. There is no WiPay webhook yet, so an order that reached WiPay and never came back (neither paid nor declined)
+again. WiPay's webhook (`/api/payments/wipay/webhook`, on when `WIPAY_WEBHOOK_SECRET` is set) also marks orders paid, and
+puts declines, errors, refunds, chargebacks and fraud on the order's timeline and emails the shopper, the owner or both
+(`server/lib/payment-events.js`). It never changes amounts or stock: record refunds in the inventory. An order that
+reached WiPay with no result from either (neither paid nor declined)
 keeps its stock for 2 hours from that attempt, and the cron emails the owner once to check the WiPay dashboard.
+When that runs out, the shopper is emailed to check their bank or try again. The browser remembers its last payment
+(`assets/js/open-payment.js`), so a shopper who comes back is told the result before they can pay twice.
 With `WIPAY_ACCOUNT_NUMBER` or `WIPAY_API_KEY` unset, card payment is off and checkout says so. Refunds are made by
 hand in the WiPay dashboard.
 

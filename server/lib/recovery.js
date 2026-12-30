@@ -1,5 +1,6 @@
 // Cart recovery: one "your cart is waiting" email for a checkout that was never paid. holds.js queues it when the
-// order's stock hold is released (never for an order whose WiPay attempt didn't come back: that card may be charged).
+// order's stock hold is released. An order whose WiPay attempt never came back may be charged, so its email asks the
+// shopper to check their bank before paying again.
 // It goes out an hour after the order was placed, at most once a week per address, and not at all once the shopper
 // has paid, or is paying, for a later order.
 import { findOrder, revealOrder, jamaicaDay } from './orders.js';
@@ -7,6 +8,7 @@ import { listAll } from './stock.js';
 import { sendEmail } from './email.js';
 import { siteUrl, subscriberId } from './newsletter.js';
 import { cartEmail } from '../emails/reminders.js';
+import { paymentEmail } from '../emails/payment.js';
 
 export const RECOVER_DELAY_MS = 3600000;
 export const RECOVER_TTL = 2 * 86400; // a reminder that couldn't go out in two days is dropped
@@ -36,7 +38,8 @@ async function movedOn(env, o, email, now) {
 // -> true when the email went out.
 async function recoverOne(c, id) {
   const o = await findOrder(c.env, id);
-  if (!o || o.paymentStatus !== 'UNPAID' || o.fulfilmentStatus === 'CANCELLED' || o.unreturned || o.stockCommitted === true) return false;
+  if (!o || o.paymentStatus !== 'UNPAID' || o.fulfilmentStatus === 'CANCELLED' || o.stockCommitted === true) return false;
+  if (o.events?.some(e => e.type === 'wipay')) return false; // already emailed that the payment failed (payment-events.js)
   const shown = await revealOrder(c.env, o);
   const email = shown.customer?.email;
   if (!email) return false;
@@ -44,9 +47,10 @@ async function recoverOne(c, id) {
   if (await c.env.ORDERS.get(sent)) return false;
   if (await movedOn(c.env, o, email, c.now)) return false;
   const site = siteUrl(c.env);
-  await sendEmail(c.env, { to: email, ...cartEmail(shown, cartLink(site, o.lines), site), idempotencyKey: `recover-${id}` });
+  const cart = cartLink(site, o.lines);
+  await sendEmail(c.env, { to: email, ...(o.unreturned ? paymentEmail('payment.unfinished', shown, { cart, site }) : cartEmail(shown, cart, site)), idempotencyKey: `recover-${id}` });
   await c.env.ORDERS.put(sent, '1', { expirationTtl: SENT_TTL });
-  c.log.info('recovery.sent', { orderId: id });
+  c.log.info('recovery.sent', { orderId: id, kind: o.unreturned ? 'unfinished-payment' : 'cart' });
   return true;
 }
 

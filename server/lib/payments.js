@@ -33,11 +33,15 @@ export async function startPayment(c, orderId) {
   const seen = await findOrder(c.env, orderId);
   if (!seen) throw new HttpError('unknown-order', 404);
   if (seen.paymentStatus === 'PAID') return { paid: true };
-  if (seen.fulfilmentStatus === 'CANCELLED') throw new HttpError('order-cancelled', 409);
+  const refuse = code => {
+    c.log.info('payment.refused', { orderId, reason: code, holdUntil: seen.holdUntil ?? null, lastAttemptId: seen.attemptId ?? null });
+    return new HttpError(code, 409);
+  };
+  if (seen.fulfilmentStatus === 'CANCELLED') throw refuse('order-cancelled');
   const open = await freshAttempt(c, seen.attemptId);
   if (open) return { url: open.url };
   // The stock may be sold since: a new payment needs a new checkout, which checks stock again.
-  if (seen.stockCommitted !== true || !(Date.parse(seen.holdUntil) > +c.now)) throw new HttpError('hold-expired', 409);
+  if (seen.stockCommitted !== true || !(Date.parse(seen.holdUntil) > +c.now)) throw refuse('hold-expired');
 
   const attemptId = newAttemptId();
   const { customer, address } = await revealOrder(c.env, seen);
@@ -146,10 +150,11 @@ async function recordDuplicate(c, { orderId, attempt, attemptId, transactionId }
   return { orderId, outcome: 'duplicate' };
 }
 
-// A declined or abandoned payment: the attempt closes (if still open) and the order can be paid again.
-export async function failAttempt(c, attemptId) {
+// A declined or abandoned payment: the attempt closes (if still open) and the order can be paid again. `state` 'error':
+// WiPay could not complete it and does not promise the card was left alone, so the shopper is told to check first.
+export async function failAttempt(c, attemptId, state = 'failed') {
   const e = await c.env.ORDERS.getEntry(attemptKey(attemptId));
   const a = e.value && JSON.parse(e.value);
   if (a?.state !== 'open') return;
-  await c.env.ORDERS.commit({ checks: [{ key: attemptKey(attemptId), version: e.version }], puts: [{ key: attemptKey(attemptId), value: JSON.stringify({ ...a, state: 'failed' }), opts: keep }] });
+  await c.env.ORDERS.commit({ checks: [{ key: attemptKey(attemptId), version: e.version }], puts: [{ key: attemptKey(attemptId), value: JSON.stringify({ ...a, state }), opts: keep }] });
 }

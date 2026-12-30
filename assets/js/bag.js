@@ -2,7 +2,9 @@
 import { money, MAX_QTY } from '../../data/catalog.js';
 import * as cart from './cart.js';
 import * as quote from './quote.js';
-import { mountCheckout } from './checkout.js';
+import { mountCheckout, forgetCheckout } from './checkout.js';
+import { openPayment, settleOpenPayment } from './open-payment.js';
+import { api } from './api.js';
 import { imageAttrs } from './images.js';
 import { formatPrice, currentCurrency, onCurrencyChange } from './currency.js';
 
@@ -21,6 +23,29 @@ const TITLES = { bag: 'Your cart', pay: 'Check out' };
 
 let dialog, title, body, foot;
 let step = 'bag';
+let notice = ''; // about a payment that left this browser without a result
+let noticePaid = false;
+
+const status = id => api('GET', `/api/orders/${encodeURIComponent(id)}/status`);
+let checking = null;
+// One check at a time: page load and opening the cart both ask, and the second would find the payment already settled.
+const checkLastPayment = () => (checking ??= askLastPayment().finally(() => { checking = null; }));
+async function askLastPayment() {
+  if (!openPayment()) {
+    if (notice && !noticePaid) { notice = ''; render(); } // settled in another tab
+    return;
+  }
+  let last;
+  try { last = await settleOpenPayment({ cart, status }); } catch { return; } // offline: checked again when back online
+  if (!last) { notice = ''; render(); return; }
+  const link = `<a href="/order?order=${encodeURIComponent(last.orderId)}">`;
+  noticePaid = last.state === 'paid';
+  notice = noticePaid ? `Your last payment went through, so its items left your cart. ${link}See your order</a>.`
+    : `We haven't received your last payment. If your bank shows a charge, don't pay again. ${link}Check that payment</a>.`;
+  if (noticePaid) { forgetCheckout(last.orderId); if (step === 'pay') { go('bag'); return; } }
+  render();
+}
+const noticeHtml = () => (notice ? `<p class="pay-error" role="status">${notice}</p>` : '');
 
 function lineHtml(l) {
   const canChange = BUYABLE.has(l.status);
@@ -104,7 +129,7 @@ function keepFocus(fn) {
 function renderBag() {
   title.textContent = TITLES.bag;
   if (!cart.rawItems().length) {
-    body.innerHTML = `
+    body.innerHTML = `${noticeHtml()}
       <div class="bag__empty">
         <p>Your cart is empty.</p>
         <a class="btn btn--line" href="#shop" data-act="shop">Shop the drop</a>
@@ -115,7 +140,7 @@ function renderBag() {
   }
   const s = quote.current();
   const lines = s.status === 'ready' && s.quote ? s.quote.lines : cart.lines();
-  body.innerHTML = `<ul class="lines">${lines.map(lineHtml).join('')}</ul>`;
+  body.innerHTML = `${noticeHtml()}<ul class="lines">${lines.map(lineHtml).join('')}</ul>`;
   foot.innerHTML = footHtml(s);
   foot.hidden = false;
 }
@@ -178,6 +203,7 @@ function onAction(e) {
 }
 
 export function openBag() {
+  checkLastPayment();
   quote.refreshQuote();
   render();
   if (dialog.open) return;
@@ -213,4 +239,12 @@ export function initBag() {
   onCurrencyChange(render);
   quote.onQuote(onQuote);
   render();
+  checkLastPayment();
+  window.addEventListener('online', checkLastPayment);
+  // Back from WiPay's page: the browser may restore this one exactly as it left, stuck on "Starting payment…".
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    if (step === 'pay') renderPay();
+    checkLastPayment();
+  });
 }

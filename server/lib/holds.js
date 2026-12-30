@@ -10,7 +10,7 @@ import { recoverKey, RECOVER_DELAY_MS, RECOVER_TTL } from './recovery.js';
 
 const ROUNDS = 5;
 const pause = () => new Promise(r => setTimeout(r, 5 + Math.random() * 20));
-const quiet = { error() {} };
+const quiet = { info() {}, error() {} };
 const variantOf = l => `${l.color}|${l.size}`;
 const idOfHold = name => name.slice('hold:'.length + 14); // hold:<13-digit ms>:<id>
 // Orders whose hold was extended because their WiPay attempt never came back; the cron tells the owner, then deletes it.
@@ -48,7 +48,7 @@ async function moveStock(env, { cur, version, record, sign, reason, now, opId, f
 
 // -> 'released' | 'extended' | 'paid' | 'gone' | 'not-expired' | 'cancelled'. `key` is the hold: key being worked, deleted when stale.
 // A hold whose latest WiPay attempt is still open (the customer never came back, paid or declined) is extended once to
-// UNRETURNED_MS after that attempt: WiPay has no webhook here, so the card may have been charged.
+// UNRETURNED_MS after that attempt: WiPay's webhook may be off or late, so the card may have been charged.
 export async function releaseHold(env, orderId, { now, key } = {}) {
   for (let round = 0; round < ROUNDS; round++) {
     if (round) await pause();
@@ -75,8 +75,8 @@ export async function releaseHold(env, orderId, { now, key } = {}) {
     const { holdUntil, ...rest } = cur;
     const record = { ...rest, stockCommitted: false, events: [...(cur.events ?? []), { at: now.toISOString(), type: 'hold-released', by: null }] };
     const deletes = [holdKey(Date.parse(holdUntil), orderId), ...(key ? [key] : [])];
-    // Queued with the release, so it happens once; an unreturned attempt may have been charged, so it gets none.
-    const puts = cur.unreturned || cur.paymentStatus !== 'UNPAID' ? [] : [{ key: recoverKey(Date.parse(cur.placedAt) + RECOVER_DELAY_MS, orderId), value: '', opts: { expirationTtl: RECOVER_TTL } }];
+    // Queued with the release, so it happens once. An unreturned attempt may have been charged: recovery.js asks instead.
+    const puts = cur.paymentStatus !== 'UNPAID' ? [] : [{ key: recoverKey(Date.parse(cur.placedAt) + RECOVER_DELAY_MS, orderId), value: '', opts: { expirationTtl: RECOVER_TTL } }];
     if (await moveStock(env, { cur, version, record, sign: -1, reason: 'hold-released', now, opId: `hold-${orderId}`, puts, deletes })) return 'released';
   }
   return 'not-expired'; // kept racing: the next run tries again
@@ -89,7 +89,11 @@ export async function releaseExpiredHolds(env, now, { deadline = Infinity, limit
   let n = 0;
   for (const name of due) {
     if (Date.now() >= deadline) break;
-    try { if ((await releaseHold(env, idOfHold(name), { now, key: name })) === 'released') n++; }
+    try {
+      const outcome = await releaseHold(env, idOfHold(name), { now, key: name });
+      if (outcome === 'released') { n++; log.info('hold.released', { orderId: idOfHold(name), reason: 'not paid in time' }); }
+      if (outcome === 'extended') log.info('hold.extended', { orderId: idOfHold(name), reason: 'sent to WiPay, no result yet: the shopper left or lost connection, or the webhook did not arrive' });
+    }
     catch (err) { log.error('hold.release_failed', { orderId: idOfHold(name), message: String(err?.message ?? err) }); }
   }
   return n;
@@ -106,7 +110,7 @@ export async function alertUnreturned(c) {
     if (o && o.paymentStatus !== 'PAID' && o.fulfilmentStatus !== 'CANCELLED') {
       const sent = await alert(c, `payment.unreturned:${id}`, {
         subject: `Order ${id} reached WiPay and never came back`,
-        rows: [['Order', id], ['Stock held until', o.holdUntil ?? ''], ['Action', 'Check the WiPay dashboard for this order. If it was paid, contact the customer; if not, do nothing: the stock frees itself.']],
+        rows: [['Order', id], ['Stock held until', o.holdUntil ?? ''], ['Action', 'Check the WiPay dashboard for this order. If it was paid, contact the customer; if not, do nothing: the stock frees itself and the customer is emailed to check their bank or try again.']],
       });
       if (!sent) continue;
       n++;

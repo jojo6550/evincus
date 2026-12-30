@@ -3,7 +3,7 @@ import { api } from './inventory-api.js';
 import { esc } from './inventory-products-view.js';
 
 const LEVELS = [['', 'All levels'], ['error', 'Errors'], ['warn', 'Warnings'], ['info', 'Info']];
-const KINDS = [['', 'All kinds'], ['login', 'Sign-ins'], ['account', 'Accounts'], ['order', 'Orders'], ['stock', 'Stock'], ['product', 'Products'], ['era', 'Eras'], ['sales', 'Sales'], ['media', 'Media'], ['inventory', 'Pulls'], ['operations', 'Operations'], ['retention', 'Retention'], ['unhandled', 'Crashes']];
+const KINDS = [['', 'All kinds'], ['login', 'Sign-ins'], ['account', 'Accounts'], ['order', 'Orders'], ['payment', 'Payments'], ['hold', 'Stock holds'], ['email', 'Emails'], ['recovery', 'Unpaid reminders'], ['alert', 'Alerts'], ['stock', 'Stock'], ['product', 'Products'], ['era', 'Eras'], ['sales', 'Sales'], ['media', 'Media'], ['inventory', 'Pulls'], ['operations', 'Operations'], ['retention', 'Retention'], ['unhandled', 'Crashes']];
 
 const mb = n => (typeof n === 'number' ? `${(n / 1048576).toFixed(1)} MB` : 'unknown');
 const when = s => (s === 'unknown' || !s ? 'unknown' : esc(String(s).replace('T', ' ').slice(0, 19)) + ' UTC');
