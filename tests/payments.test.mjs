@@ -46,10 +46,10 @@ test('pay without WiPay settings is 503 payments-unavailable and calls nobody', 
   assert.equal(up.wipay.length, 0);
 });
 
-test('pay twice within 150 s gives one WiPay session and one attempt; the hold is not extended', async () => {
+test('pay twice within 5 minutes gives one WiPay session and one attempt; the hold is not extended', async () => {
   const { up, env, id } = await setup();
   const holdBefore = keysOf(env, 'hold:');
-  const a = await pay(env, id), b = await pay(env, id, { clock: at(NOW + 149000) });
+  const a = await pay(env, id), b = await pay(env, id, { clock: at(NOW + 299000) });
   assert.equal(a.status, 200);
   assert.equal(a.json.url, 'https://jmsb.wipayfinancial.com/checkout/payment?x=1');
   assert.equal(b.json.url, a.json.url);
@@ -71,10 +71,10 @@ test('pay twice within 150 s gives one WiPay session and one attempt; the hold i
   assert.equal(sent.email, 'ann@example.com');
 });
 
-test('pay after 151 s with the attempt still open makes a new attempt', async () => {
+test('pay after 5 minutes with the attempt still open makes a new attempt', async () => {
   const { up, env, id } = await setup();
   await pay(env, id);
-  await pay(env, id, { clock: at(NOW + 151000) });
+  await pay(env, id, { clock: at(NOW + 301000) });
   assert.equal(up.wipay.length, 2);
   assert.equal(keysOf(env, 'payment-attempt:').length, 2);
   assert.equal(order(env, id).attemptId, lastAttemptId(up));
@@ -213,7 +213,7 @@ test('two different successful transactions: paid by the first, the second recor
   const { up, env, id } = await setup();
   await pay(env, id);
   const first = lastAttemptId(up);
-  await pay(env, id, { clock: at(NOW + 151000) });
+  await pay(env, id, { clock: at(NOW + 301000) });
   const second = lastAttemptId(up);
   assert.notEqual(first, second);
   const url2 = returnUrl(env, second);

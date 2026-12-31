@@ -19,6 +19,11 @@ test('the admin and newsletter secret rule is unchanged', () => {
   assert.equal(productionConfigErrors({ ...valid, NEWSLETTER_KEY: valid.ADMIN_TOKEN }).length, 1);
 });
 
+test('SITE_URL must be the real site, or unset', () => {
+  for (const SITE_URL of ['https://evincus.com', 'http://evincus.shop', '']) assert.match(productionConfigErrors({ ...valid, SITE_URL }).join(), /SITE_URL/);
+  for (const SITE_URL of ['https://evincus.shop', 'https://evincus.shop/']) assert.deepEqual(productionConfigErrors({ ...valid, SITE_URL }), []);
+});
+
 test('the customer data key must be a valid key, and not another secret', () => {
   for (const CUSTOMER_DATA_KEY of [undefined, '', Buffer.alloc(31, 1).toString('base64'), 'not base64 at all!!']) {
     assert.match(productionConfigErrors({ ...valid, CUSTOMER_DATA_KEY }).join(), /CUSTOMER_DATA_KEY/);
