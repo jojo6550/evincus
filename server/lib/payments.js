@@ -17,7 +17,7 @@ export const awaitingKey = (day, orderId) => `awaiting:${day}:${orderId}`;
 // Paid orders by the Jamaica day they were paid, for the summary and Finances. No personal data, no TTL.
 export const paidKey = (day, orderId) => `paid:${day}:${orderId}`;
 
-const REUSE_MS = 150000; // WiPay's page expires after 3 minutes; reuse an open attempt for a little less
+const REUSE_MS = 300000; // WiPay's page takes cards for 5 minutes after it opens: a new attempt sooner would leave two payable at once
 const keep = { expirationTtl: ORDER_TTL };
 
 const freshAttempt = async (c, attemptId) => {

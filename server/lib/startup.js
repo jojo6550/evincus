@@ -1,4 +1,6 @@
 import { validDataKey } from './crypto.js';
+import { siteUrl } from './newsletter.js';
+import { SITE } from './seo.js';
 
 // Settings production refuses to start without. WiPay may be unset (payments off), but never half set, sandbox, or
 // the public test key, so a test card can never mark a live order paid. An open store (STATUS live, the default) needs
@@ -11,6 +13,8 @@ export function productionConfigErrors(env) {
   }
   if (!validDataKey(env.CUSTOMER_DATA_KEY)) errors.push('CUSTOMER_DATA_KEY must be 32 random bytes, base64');
   else if (keys.some(key => env[key] === env.CUSTOMER_DATA_KEY)) errors.push('CUSTOMER_DATA_KEY must differ from ADMIN_TOKEN and NEWSLETTER_KEY');
+  // WiPay sends paying customers back to SITE_URL, and every email links to it.
+  if (siteUrl(env) !== SITE) errors.push(`SITE_URL must be ${SITE} (or unset) in production`);
   if (env.WIPAY_ACCOUNT_NUMBER || env.WIPAY_API_KEY) {
     if (!env.WIPAY_ACCOUNT_NUMBER || !env.WIPAY_API_KEY) errors.push('Set both WIPAY_ACCOUNT_NUMBER and WIPAY_API_KEY, or neither');
     if (env.WIPAY_ENVIRONMENT !== 'live') errors.push('WIPAY_ENVIRONMENT must be live in production');
