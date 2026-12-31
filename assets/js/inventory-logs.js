@@ -6,7 +6,8 @@ const LEVELS = [['', 'All levels'], ['error', 'Errors'], ['warn', 'Warnings'], [
 const KINDS = [['', 'All kinds'], ['login', 'Sign-ins'], ['account', 'Accounts'], ['order', 'Orders'], ['payment', 'Payments'], ['hold', 'Stock holds'], ['email', 'Emails'], ['recovery', 'Unpaid reminders'], ['alert', 'Alerts'], ['stock', 'Stock'], ['product', 'Products'], ['era', 'Eras'], ['sales', 'Sales'], ['media', 'Media'], ['inventory', 'Pulls'], ['operations', 'Operations'], ['retention', 'Retention'], ['unhandled', 'Crashes']];
 
 const mb = n => (typeof n === 'number' ? `${(n / 1048576).toFixed(1)} MB` : 'unknown');
-const when = s => (s === 'unknown' || !s ? 'unknown' : esc(String(s).replace('T', ' ').slice(0, 19)) + ' UTC');
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Jamaica', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+const when = s => (Number.isNaN(Date.parse(s)) ? 'unknown' : clock.format(new Date(s)));
 
 export function healthHtml(h) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
@@ -27,7 +28,7 @@ export function healthHtml(h) {
 export function lineHtml(l) {
   const { ts, level, event, route, reqId, account, ...rest } = l;
   const extra = Object.entries(rest).map(([k, v]) => `${esc(k)}=${esc(typeof v === 'string' ? v : JSON.stringify(v))}`).join(' ');
-  return `<li class="lgx__line lgx__line--${esc(level)}"><b>${esc(level)}</b> <time>${esc(String(ts).replace('T', ' ').slice(0, 19))}</time> <span>${esc(event)}</span>${account ? ` <em>${esc(account)}</em>` : ''}<small>${esc(route ?? '')}${extra ? ' ' + extra : ''}</small></li>`;
+  return `<li class="lgx__line lgx__line--${esc(level)}"><b>${esc(level)}</b> <time>${when(ts)}</time> <span>${esc(event)}</span>${account ? ` <em>${esc(account)}</em>` : ''}<small>${esc(route ?? '')}${extra ? ' ' + extra : ''}</small></li>`;
 }
 
 const options = list => list.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
