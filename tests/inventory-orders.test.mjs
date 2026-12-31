@@ -199,5 +199,5 @@ test('the order page escapes customer text, hides customer details from viewers 
   assert.match(rows, /NOT COLLECTED/);
   assert.match(view.rowsHtml([{ ...row, name: '<b>Ann</b> L.' }], { left: refundLeft }), /EV-1 · &lt;b&gt;Ann&lt;\/b&gt; L\./);
   assert.equal(view.VIEW_LABELS.fulfilled, 'Done');
-  assert.match(view.rowsHtml([{ ...row, payment: 'PAID', paidAt: new Date(Date.now() - 3600000).toISOString() }], { left: refundLeft }), /refund window 23h left/);
+  assert.match(view.rowsHtml([{ ...row, payment: 'PAID', paidAt: new Date(Date.now() - 3599000).toISOString() }], { left: refundLeft }), /refund window 23h left/);
 });
