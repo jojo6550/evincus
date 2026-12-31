@@ -174,7 +174,7 @@ while `STATUS` closes the public site.
 `POST /api/orders` accepts `checkoutToken` (a UUID), `items`, `customer` (`firstName`, `lastName`, `email`,
 optional `phone`), `fulfillment` (`{ type: 'pickup', locationId }` or `{ type: 'shipping', address }`), optional
 `notes`, and `expectedTotalCents`. The server checks catalog prices, availability, variants and quantities;
-mismatched totals require reviewing the bag. Totals add GCT (15%) and WiPay's processing fee (4.83%), both from
+mismatched totals require reviewing the bag. Prices include GCT; totals add only WiPay's processing fee (4.83%). Both rates are in
 `data/fees.js`. Orders are placed `AWAITING_PAYMENT`/`UNPAID` with stock held for 15 minutes, and customer details
 are sealed with `CUSTOMER_DATA_KEY` before they reach KV.
 

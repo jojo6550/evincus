@@ -8,13 +8,13 @@ const DAY = 86400000;
 export const money = c => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
 const cents = c => (c == null ? '' : (c / 100).toFixed(2));
 const tz = { timeZone: 'America/Jamaica' };
-const time = new Intl.DateTimeFormat('en-GB', { ...tz, hour: '2-digit', minute: '2-digit' });
+const time = new Intl.DateTimeFormat('en-US', { ...tz, hour: 'numeric', minute: '2-digit' });
 const date = new Intl.DateTimeFormat('en-GB', { ...tz, day: 'numeric', month: 'short' });
 const jday = ms => new Date(ms - 5 * 3600000).toISOString().slice(0, 10);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const attr = (on, name) => (on ? ` ${name}` : '');
 
-// "today 14:21", "yesterday 18:40", "24 Oct 09:05", in Jamaica time.
+// "today 2:21 PM", "yesterday 6:40 PM", "24 Oct 9:05 AM", in Jamaica time.
 export function whenText(iso, now = Date.now()) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return '';

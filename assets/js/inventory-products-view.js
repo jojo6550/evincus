@@ -6,7 +6,7 @@ export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 const money = c => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'JMD', currencyDisplay: 'narrowSymbol', notation: 'compact', maximumFractionDigits: 1 });
-const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Jamaica' });
+const when = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const attr = (on, name) => (on ? ` ${name}` : '');
 
