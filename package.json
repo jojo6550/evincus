@@ -28,7 +28,7 @@
     "encrypt-orders": "node --env-file-if-exists=.env scripts/encrypt-orders.mjs"
   },
   "dependencies": {
-    "@deno/kv": "^0.14.0"
+    "@deno/kv": "^0.14.2"
   },
   "devDependencies": {
     "sharp": "^0.35.5"
