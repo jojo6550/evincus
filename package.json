@@ -31,6 +31,6 @@
     "@deno/kv": "^0.14.0"
   },
   "devDependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   }
 }
